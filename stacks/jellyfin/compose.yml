@@ -1,0 +1,16 @@
+# Jellyfin media server on docker-host
+# deploy: cd ~/homelab/stacks/jellyfin && docker compose up -d
+# web UI: http://192.168.1.190:8096 (plain HTTP, not HTTPS)
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    ports:
+      - "8096:8096"
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - /srv/media:/media   # movies/, tv/, music/
+    restart: unless-stopped
+    # TODO: iGPU passthrough for Quick Sync hardware transcoding
+    # devices:
+    #   - /dev/dri:/dev/dri

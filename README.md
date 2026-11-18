@@ -1,30 +1,27 @@
 # my homelab!
 
-> **update 11/17/26:** the lab moved off the HP and onto my old SFX PC (i7-12700K, 32 GB DDR5, 1 TB NVMe) on 11/12, since the HP's only drive turned out to be a slow HDD. Proxmox is reinstalled on the NVMe with the same network settings. the `docker-host` VM is up with Docker, and Jellyfin is deployed. Immich is in progress. next steps are storage drives, backups, and the dev VM.
+started as an HP office PC turned into a Proxmox VE server. on 11/12/26 i swapped it out for my old SFX gaming PC (i7-12700K, 32 GB DDR5, 1 TB NVMe), which is way more machine than the HP would've been even after upgrades. the plan is one host running two VMs, one being a Docker host for services, the other being a dev box for ML and embedded work. this repo exists for a few main reasons: to track everything in the lab, to contain every upgrade, change, and/or issue I've ran into, and to allow the whole lab to be rebuilt if need be
 
-currently, this is an HP office PC turned into a Proxmox VE server, with intent to upgrade hardware. The plan is one host running two VMs, one being a Docker host for services, the other being a dev box for ML and embedded work. this repo exists for a few main reasons: to track everything in the lab, to contain every upgrade, change, and/or issue I've ran into, and to allow the whole lab to be rebuilt if need be
+> **status as of 11/18/26:** Proxmox VE 9 is running headless on the new hardware, reachable on LAN and remotely via Tailscale. the `docker-host` VM is up with Docker, and Jellyfin, Immich and Dockge are all running on it. next up: the 2 × 12 TB drives for a ZFS mirror, then moving media and photos onto it.
 
-> **status as of 11/4/26:** Proxmox is installed and the server is running headless. web UI is working on LAN and remotely via Tailscale. my next steps are to move the install from the HDD to a new NVMe SSD and to add more RAM.
-
-## target architecture..
-
-*updated 11/17/26: new host, and Tailscale now runs on docker-host too*
+## architecture
 
 ```mermaid
 flowchart TB
     repo["GitHub: homelab repo<br/>compose files, configs, docs"]
-    devices["Your devices<br/>phone, laptop, TV"]
+    devices["my devices<br/>phone, laptop, TV"]
 
-    subgraph host["SFX PC (i7-12700K) · Proxmox VE"]
+    subgraph host["SFX PC (i7-12700K) · Proxmox VE 9"]
         direction TB
-        subgraph dh["docker-host VM (Ubuntu + Docker Compose)"]
+        subgraph dh["docker-host VM (Ubuntu 24.04 + Docker Compose)"]
             jellyfin["Jellyfin<br/>music, TV, movies"]
             immich["Immich<br/>photo library"]
-            samba["Samba<br/>file shares"]
-            kuma["Uptime Kuma + Scrutiny<br/>service and disk alerts"]
+            dockge["Dockge<br/>stack management"]
+            samba["Samba<br/>file shares (planned)"]
+            kuma["Uptime Kuma + Scrutiny<br/>alerts (planned)"]
         end
-        dev["dev VM<br/>Python, JupyterLab,<br/>PlatformIO, VS Code Remote-SSH"]
-        zfs[("ZFS pool on HDDs<br/>media, photos, backups")]
+        dev["dev VM (planned)<br/>Python, JupyterLab,<br/>PlatformIO, VS Code Remote-SSH"]
+        zfs[("ZFS mirror 'tank' (planned)<br/>2 × 12 TB: media, photos, backups")]
         dh --> zfs
         dev --> zfs
     end
@@ -35,128 +32,138 @@ flowchart TB
 
 ## current HW
 
-**repurposed SFX PC, no GPU** (in service since 11/12/26)
+**repurposed SFX gaming PC, no GPU** (in service since 11/12/26). full details and the retired HP specs are in [docs/hardware.md](docs/hardware.md).
 
-| Part    | Installed                 | Notes                                               |
-| ------- | ------------------------- | --------------------------------------------------- |
-| CPU     | Intel Core i7-12700K      | 12 cores / 20 threads, UHD 770 with Quick Sync      |
-| RAM     | 32 GB DDR5-6000           | room for several VMs                                |
-| Storage | 1 TB NVMe SSD             | Proxmox + VMs. media and photo drives still to add  |
-| PSU     | 650 W SFX                 | headroom for a GPU later                            |
-| Case    | SSUPD Meshroom S V2       | tight on 3.5" drive space                           |
-| Cooling | Arctic Liquid Freezer 240 |                                                     |
-| Network | Gigabit ethernet          | wired only                                          |
+| Part    | Installed                 | Notes                                            |
+| ------- | ------------------------- | ------------------------------------------------ |
+| CPU     | Intel Core i7-12700K      | 12 cores / 20 threads, UHD 770 iGPU w/ Quick Sync |
+| RAM     | 32 GB DDR5-6000           | room for several VMs                             |
+| Storage | 1 TB NVMe SSD             | Proxmox + VMs                                    |
+| PSU     | 650 W SFX                 | headroom for a GPU later                         |
+| Case    | SSUPD Meshroom S v2       | fits 2 × 3.5" drives behind the motherboard      |
+| Cooling | Arctic Liquid Freezer 240 AIO |                                              |
 
-**upgrades planned:** two matching CMR hard drives as a ZFS mirror for media, photos, and backups
-
-### previous HW (retired 11/12/26)
-
-**HP Pavilion Desktop 590-p0xxx** (mini tower)
-
-| Part      | Installed                                   | Upgrade room                                              |
-| --------- | ------------------------------------------- | --------------------------------------------------------- |
-| CPU       | Intel Core i3-8100 (4 cores, UHD 630 with Quick Sync) | LGA1151, H370 chipset: 8th/9th-gen i5/i7        |
-| RAM       | 8 GB DDR4 (1 stick)                         | 2 slots, 32 GB max                                        |
-| Storage   | 1 TB HDD (Proxmox was on it)                | Free M.2 2280 (NVMe), free 2.5" bay, 5.25" bay            |
-| Expansion | None                                        | PCIe x16 and PCIe x1, both free                           |
-| Network   | Gigabit ethernet                            | Wi-Fi card in M.2 2230 (Proxmox doesn't use it)           |
-| PSU       | 180 W or 310 W (label never checked)        | Decides whether a slot-powered GPU will fit               |
-
-~~**upgrades OTW:** 1 TB NVMe SSD, a second 8 GB DDR4 stick~~ (not needed, swapped the whole machine instead)
+**to buy:** 2 × WD Red Plus 12 TB (WD120EFBX) for a ZFS mirror, 2 × 90° angled SATA cables, a SATA power cable
 
 ## network setup
 
+see [docs/network.md](docs/network.md)
+
 | setting      | val                                      |
 | ------------ | ---------------------------------------- |
-| host         | `pve.home.arpa`, static IPv4 on the LAN  |
-| management   | Proxmox web UI on port `8006`            |
-| remote       | Tailscale on the Proxmox host. no ports are forwarded on the router |
+| proxmox host | `homelab.home`, `192.168.1.188/24`, web UI on `https://192.168.1.188:8006` |
+| docker-host  | `192.168.1.190/24`                       |
+| gateway/DNS  | `192.168.1.1` (Fios router)              |
+| remote       | Tailscale on the host and on docker-host. no ports are forwarded on the router |
 | connection   | ethernet only |
-
-**added 11/17/26:**
-
-| setting      | val                                      |
-| ------------ | ---------------------------------------- |
-| docker-host  | VM 100, Ubuntu Server 24.04, static IPv4 on the LAN (4 cores, 8 GB RAM, 100 GB disk) |
-| services     | Jellyfin on port `8096`, Immich on port `2283` |
-| remote       | Tailscale on docker-host too, so services are reachable away from home |
 
 ## progress so far
 
-- [x] hardware inventory
-- [x] Proxmox VE 9 installed with a static IP & web UI reachable
-- [x] changed to the no-subscription update repo and updated
-- [x] running headless in its permanent physical spot in my apt
-- [x] tailscale remote access working
-- [x] ~~NVMe and RAM upgrade &~~ Proxmox reinstalled on the drive (11/12, on the new machine's NVMe)
-- [ ] check bios is updated, VT-x/VT-d on, and After Power Loss is On
-- [ ] check servers IP is reserved in my routers DHCP settings
+**phase 0: prep and hardware**
+- [x] picked Proxmox VE as the base OS
+- [x] inventoried the HP Pavilion 590
+- [x] made the Proxmox bootable USB
+- [x] swapped to the SFX PC instead of upgrading the HP
+- [ ] buy 2 × WD Red Plus 12 TB, angled SATA cables and a SATA power cable
+- [ ] install the drives
+
+**phase 1: install**
+- [x] fixed the BIOS clock
+- [x] Proxmox VE 9 installed on the NVMe with a static IP
+- [x] web UI reachable
+- [x] BIOS updated, VT-x/VT-d on, Restore on AC Power Loss on
+
+**phase 2: make it a real server**
+- [x] no-subscription repo + updates
+- [x] running headless in its permanent spot on wired ethernet
+- [x] tailscale on the proxmox host
+- [x] tailscale key expiry disabled for the host and docker-host
+- [ ] reserve .188 and .190 in the router
 - [ ] admin user with SSH keys & SSH password login turned off
 - [ ] check temperatures under load
-- [x] `docker-host` VM up with Docker installed (11/13)
-- [ ] ZFS pool created and mounted
-- [ ] jellyfin streaming to the tv (deployed and set up 11/17, no media on it yet)
-- [ ] phone photos backing up to immich (in progress)
-- [ ] `dev` VM reachable from vscode
-- [ ] monitoring and nightly backups running & one restore tested
 
-**added 11/17/26:**
+**phase 3: services**
+- [x] `docker-host` VM created (Ubuntu 24.04, 4 cores, 100 GB, static .190)
+- [x] docker installed
+- [x] tailscale on docker-host
+- [x] jellyfin deployed and setup wizard finished
+- [x] immich installed, admin set up, phone backup on
+- [x] dockge installed, docker.sock mount fixed, deploying stacks from my phone works
+- [x] took the `clean-docker` snapshot
+- [ ] raise docker-host RAM to 12 GB
+- [ ] create the ZFS mirror `tank` and move `/srv/photos` and `/srv/media` onto it
+- [ ] add real media and stream to the TV
+- [ ] jellyfin hardware transcoding (iGPU passthrough)
+- [ ] samba file shares
 
-- [ ] turn off Tailscale key expiry for the server and the VM
-- [ ] buy and install storage drives
-- [ ] jellyfin hardware transcoding (iGPU passthrough to the VM)
+**phase 4: people**
+- [ ] partner: tailscale invite, jellyfin + immich accounts
+- [ ] family: jellyfin accounts, share docker-host in tailscale
+- [ ] shared password vault with emergency access
 
-## planned services 
+**phase 5: life tools**
+- [ ] Actual Budget + ntfy + daily notifier
+- [ ] SimpleFIN bank sync
+- [ ] Inbox Zero email sorter (label-only for the first week)
 
+**phase 6: dev and ML**
+- [ ] `dev` VM (Python, JupyterLab, PlatformIO)
+- [ ] connect from VS Code Remote-SSH
 
-| order | service                   | where        | why                                             |
-| ----- | ------------------------- | ------------ | ----------------------------------------------- |
-| 1     | Tailscale                 | Proxmox host | remote access                    (**done**)     |
-| 2     | Samba                     | docker-host  | network shares and PC backups                   |
-| 3     | Jellyfin                  | docker-host  | media streaming w transcoding    (**done 11/17**, software transcoding for now) |
-| 4     | Immich                    | docker-host  | photo library with phone auto backup (**in progress**) |
-| 5     | Uptime Kuma + Scrutiny    | docker-host  | service uptime alerts and disk SMART health     |
-| 6     | JupyterLab + PlatformIO   | dev VM       | ML notebooks & my ESP32 project builds over USB passthrough |
-| Later | Portainer, Home Assistant, Gitea, a local LLM | tbd | extras once the basics are stable |
+**phase 7: reliability and docs**
+- [ ] Uptime Kuma + Scrutiny monitoring
+- [ ] nightly proxmox backups & one restore tested
+- [ ] off-site or offline copy of photos (3-2-1)
+- [x] github repo with README
+- [ ] commit every compose file (never `.env`) and the build log
+
+## services
+
+| service                   | where        | why                                             | status |
+| ------------------------- | ------------ | ----------------------------------------------- | ------ |
+| Tailscale                 | host + docker-host | remote access, no open ports              | **running** |
+| Jellyfin                  | docker-host  | media streaming (`:8096`)                       | **running** (software transcoding for now) |
+| Immich                    | docker-host  | photo library with phone auto backup (`:2283`)  | **running** |
+| Dockge                    | docker-host  | manage compose stacks from my phone             | **running** |
+| Samba                     | docker-host  | network shares and PC backups                   | planned |
+| Uptime Kuma + Scrutiny    | docker-host  | service uptime alerts and disk SMART health     | planned |
+| Actual Budget + ntfy      | docker-host  | budgeting with a daily phone notification       | planned |
+| Inbox Zero                | docker-host or new VM | email sorting                          | planned |
+| JupyterLab + PlatformIO   | dev VM       | ML notebooks & my ESP32 project builds over USB passthrough | planned |
+| Portainer, Home Assistant, Gitea, a local LLM | tbd | extras once the basics are stable | later |
+
+compose files live in [stacks/](stacks/). real secrets stay in `.env` files on the server only.
 
 ## roadblocks thus far
 
-full write-ups will go in `docs/runbooks/` later
+full write-ups are in [docs/runbooks/](docs/runbooks/), and the day-by-day notes are in [docs/build-log.md](docs/build-log.md)
 
 | issue | cause | fix |
 | ------- | ----- | --- |
 | Installer aborted: `Unable to set up timer: out of range` | the BIOS clock had a badly wrong date (i hadn't used this pc since I bought it secondhand. it had the year set to 2177 lol) which broke the DHCP timers. | i set the date and time in the BIOS (F10) then reran the installer. luckily the cmos battery wasn't dead, which was what i was worried about. |
 | installer pre filled an IPv6 address | the ISP hands out IPv6, and the installer picked it up | i entered a static IPV4 address in the LAN subnet by hand after pinging it to check it was free |
 | `apt update` returned `401 Unauthorized` from `enterprise.proxmox.com` | a fresh install turns on the paid enterprise repos | I disabled the `pve` and `ceph-squid` enterprise repos and added the No-Subscription repo. |
-
-**added 11/17/26:**
-
-| issue | cause | fix |
-| ------- | ----- | --- |
 | Proxmox was installed on the HP's only drive, a slow HDD | didn't check the drive type before installing (`lsblk` showed `ROTA 1`) | didn't build anything on it. swapped the whole machine for my old SFX PC and reinstalled on its NVMe with the same network settings |
-| locked out of the new Ubuntu VM | clicked through the installer's Profile screen and forgot the login | the VM was empty, so i deleted it and reinstalled, writing the credentials down this time |
-| `sudo: command not found` | i had SSH'd into the Proxmox host instead of the VM. Proxmox runs as root and has no `sudo` | `exit`, then SSH to the VM. check the prompt first: `root@...` is the hypervisor, `user@docker-host` is the VM |
-| docker `permission denied` on `docker.sock` | new `docker` group membership only applies to new login sessions | logged out and back in |
-| browser: "sent an invalid response" opening Jellyfin | the browser used `https://` but Jellyfin serves plain HTTP on `8096` | typed the full `http://` address. Tailscale already encrypts the traffic |
+| locked out of the new ubuntu VM | clicked through the installer's profile screen and forgot the creds | VM was empty so i reinstalled and wrote the creds down this time |
+| `sudo: command not found` | i was SSH'd into the proxmox host, not the VM | `exit`, then SSH into docker-host (`192.168.1.190`) |
+| docker `permission denied` on `docker.sock` | new group membership only applies to new logins | logged out and back in (or `newgrp docker`) |
+| jellyfin `sent an invalid response` | browser used `https://` but jellyfin serves plain HTTP | used `http://<ip>:8096`. tailscale already encrypts the traffic |
 | Jellyfin wizard: "error processing this request" when creating the user | likely a half-finished wizard from an earlier attempt | `docker compose down`, deleted the `config` and `cache` folders, `docker compose up -d`, redid the wizard in one sitting |
 
-## planned repo layout 
+## repo layout
 
 ```
 homelab/
 ├── README.md
 ├── docs/
 │   ├── hardware.md        # inventory and upgrade log
-│   ├── network.md         # IPs, Tailscale names
+│   ├── network.md         # IPs, hostnames, Tailscale
+│   ├── build-log.md       # day-by-day setup log
 │   └── runbooks/          # "how I fixed X" notes
 ├── proxmox/
 │   └── vms.md             # VM specs (cores, RAM, disks)
 ├── stacks/                # one folder per Docker Compose stack
-│   ├── samba/compose.yml
-│   ├── jellyfin/compose.yml
-│   ├── immich/compose.yml
-│   └── monitoring/compose.yml
-├── scripts/               # setup and backup scripts
-├── .env.example           # variable names, no real values
+│   ├── jellyfin/
+│   └── immich/
 └── .gitignore             # ignores .env and data folders
 ```

@@ -1,0 +1,68 @@
+# build log
+
+a running record of turning an HP office PC into a Proxmox VE homelab (and then moving it to better hardware): what i did, what broke, and how i fixed it. problems are written up in [runbooks/](runbooks/).
+
+## 2026-11-02: planning and placement
+
+1. picked **Proxmox VE** as the base OS, with Docker VMs on top.
+2. checked networking: proxmox needs **wired ethernet**. it can't bridge VM traffic over Wi-Fi, and the installer auto-configures from a wired DHCP lease.
+3. the ethernet drop is in another room, so the plan was to install there, note the IP, shut down cleanly, and move the PC. the static IP carries over since it's the same LAN.
+4. picked a drawer for its permanent spot, front and back open for airflow (front intake, rear exhaust).
+
+## 2026-11-04: bootable USB and first install
+
+1. downloaded the Proxmox VE ISO and flashed it to a USB drive (balenaEtcher, or Rufus in **DD Image** mode).
+2. plugged in ethernet, booted the HP from USB (F9), started the graphical installer.
+3. installer aborted with `Unable to set up timer: out of range` ([runbook](runbooks/01-installer-timer-out-of-range.md)). fixed the BIOS clock and reran it.
+4. management network screen: picked the wired NIC, set an FQDN hostname, and replaced the pre-filled IPv6 address with a static IPv4 ([runbook](runbooks/02-installer-prefilled-ipv6.md)).
+
+   | setting | value |
+   | ------- | ----- |
+   | IP (CIDR) | `192.168.1.188/24` |
+   | gateway | `192.168.1.1` |
+   | DNS | `192.168.1.1` |
+   | web UI | `https://192.168.1.188:8006` |
+
+5. install finished; logged into the web UI from my laptop. headless from here on.
+6. switched to the no-subscription repo and updated ([runbook](runbooks/03-enterprise-repo-401.md)).
+7. shut down from the web UI, moved it to the drawer (ethernet first, then power). web UI came straight back at the same IP.
+8. installed Tailscale on the host (`curl -fsSL https://tailscale.com/install.sh | sh`, then `tailscale up`) + the app on my laptop and phone. web UI loads remotely over the host's Tailscale IP. no port forwarding.
+9. drive check: `lsblk -d -o name,rota,size,model` showed `ROTA 1`, so proxmox was on a 1 TB spinning HDD.
+
+**decision:** don't build real services on the HDD. original plan was to order an NVMe SSD + a second 8 GB stick and reinstall.
+
+## 2026-11-12: moved to new hardware
+
+1. swapped the HP for my old SFX PC (i7-12700K, 32 GB DDR5, 1 TB NVMe) instead of upgrading the HP.
+2. fresh proxmox install on the NVMe with the same settings: `homelab.home`, `192.168.1.188/24`, gateway/DNS `192.168.1.1`. kept the HP off during install to avoid an IP clash.
+3. moved it to the drawer on wired ethernet; web UI came back at the same address.
+4. redid on the new machine: no-subscription repo, Tailscale (deleted the old `homelab` entry first, new 100.x IP), key expiry off, BIOS Restore on AC Power Loss.
+
+## 2026-11-13: docker-host VM and Docker
+
+1. downloaded the Ubuntu Server 24.04 LTS ISO into proxmox (local → ISO Images → Download from URL).
+2. created VM 100 `docker-host`: 4 cores (type host), 8 GB RAM, 100 GB disk (Discard + SSD emulation), QEMU agent on.
+3. installed ubuntu with a static IPv4 (ens18 → Edit IPv4 → Manual: `192.168.1.190/24`, gateway/DNS `192.168.1.1`). the first install got redone ([runbook](runbooks/04-locked-out-of-ubuntu-vm.md)).
+4. SSH'd in from my laptop, installed updates, `qemu-guest-agent` and Docker (get.docker.com script). first tried it on the proxmox host by accident ([runbook](runbooks/05-sudo-command-not-found.md)).
+5. added my user to the `docker` group; needed a fresh login before it worked ([runbook](runbooks/06-docker-sock-permission-denied.md)).
+6. **jellyfin deployed:** created `/srv/media/{movies,tv,music}` and [stacks/jellyfin/compose.yml](../stacks/jellyfin/compose.yml), then `docker compose up -d`.
+7. installed Tailscale inside docker-host too so jellyfin is reachable remotely ([runbook](runbooks/07-jellyfin-invalid-response.md)). hardware transcoding (iGPU passthrough) is deferred; the 12700K transcodes in software for now.
+
+## 2026-11-17: jellyfin finished, immich + dockge
+
+1. jellyfin's setup wizard errored at the create-user step ("There was an error processing this request"). likely a half-finished wizard from an earlier remote attempt. resetting the `config` and `cache` folders fixed it and the wizard completed.
+2. **immich:** downloaded the official `docker-compose.yml` and `example.env` into `~/homelab/stacks/immich`, set `UPLOAD_LOCATION=/srv/photos`, a letters-and-numbers `DB_PASSWORD`, and `TZ=America/New_York`, then `docker compose up -d`. web UI on port 2283; the phone app backs up over Tailscale. reset the admin password, logged in on my phone, turned on backup.
+3. until the hard drives and backups exist, photos have a single copy on the NVMe, so phone cloud backup stays on.
+4. **dockge:** installed for managing stacks from my phone. fixed its `docker.sock` mount so jellyfin and immich show up in it, reset the dockge password, and deploying new stacks from my phone works.
+5. took the `clean-docker` snapshot of docker-host.
+
+## decisions
+
+| decision | choice | why |
+| -------- | ------ | --- |
+| base OS  | Proxmox VE | VMs and containers side by side, snapshots, ZFS |
+| hardware | old SFX PC instead of upgrading the HP | already had an NVMe, 32 GB RAM and a much faster CPU |
+| network  | wired ethernet only | proxmox bridges can't run over Wi-Fi |
+| location | drawer, front and back open | out of the way; front-to-back airflow |
+| remote access | Tailscale | no ports opened on the router |
+| storage  | 2 × WD Red Plus 12 TB, ZFS mirror | quiet, CMR, full second copy |

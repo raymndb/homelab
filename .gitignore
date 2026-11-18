@@ -1,0 +1,17 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# container data (lives on the server, not in git)
+stacks/*/config/
+stacks/*/cache/
+stacks/*/data/
+stacks/*/library/
+stacks/*/postgres/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/

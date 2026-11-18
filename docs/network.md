@@ -1,0 +1,31 @@
+# network
+
+LAN is `192.168.1.0/24` behind the Fios router. everything is wired ethernet; proxmox can't bridge VM traffic over Wi-Fi.
+
+| machine       | hostname       | LAN IP              | access |
+| ------------- | -------------- | ------------------- | ------ |
+| router        |                | `192.168.1.1`       | gateway + DNS |
+| proxmox host  | `homelab.home` | `192.168.1.188/24`  | `https://192.168.1.188:8006` |
+| docker-host (VM 100) | `docker-host` | `192.168.1.190/24` | SSH, services below |
+
+both IPs are set statically on the machines. **todo:** reserve .188 and .190 in the router's DHCP settings (pointed at the new hardware's MAC).
+
+## services on docker-host
+
+| service  | port   | URL |
+| -------- | ------ | --- |
+| Jellyfin | `8096` | `http://192.168.1.190:8096` |
+| Immich   | `2283` | `http://192.168.1.190:2283` |
+| Dockge   | `5001` | `http://192.168.1.190:5001` |
+
+proxmox is `https://`, but most self-hosted apps are plain `http://` unless a reverse proxy adds HTTPS.
+
+## remote access
+
+- Tailscale on the proxmox host and inside docker-host. no ports are forwarded on the router.
+- key expiry is disabled for both machines.
+- remotely, use each machine's `100.x` Tailscale IP from the Tailscale admin console in place of the LAN IP.
+- to SSH into docker-host from outside the house, jump through the host:
+  ```
+  ssh -J root@<proxmox-tailscale-ip> <user>@192.168.1.190
+  ```
