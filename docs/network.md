@@ -17,6 +17,10 @@ both IPs are set statically on the machines. **todo:** reserve .188 and .190 in 
 | Jellyfin | `8096` | `http://192.168.1.190:8096` |
 | Immich   | `2283` | `http://192.168.1.190:2283` |
 | Dockge   | `5001` | `http://192.168.1.190:5001` |
+| Samba    | `445`  | `\\192.168.1.190\shared` |
+| Uptime Kuma | `3001` | `http://192.168.1.190:3001` |
+| Scrutiny | `8080` | `http://192.168.1.190:8080` |
+| Homepage | `3010` | `http://192.168.1.190:3010` |
 
 proxmox is `https://`, but most self-hosted apps are plain `http://` unless a reverse proxy adds HTTPS.
 

@@ -1,0 +1,77 @@
+# status dots come from siteMonitor (an HTTP check from inside the container)
+# each service has a LAN tile and a "(remote)" tile that uses its Tailscale IP
+#   docker-host: 192.168.1.190 / 100.70.69.42
+#   proxmox:     192.168.1.188 / 100.127.249.15
+- Media:
+    - Jellyfin:
+        icon: jellyfin.png
+        href: http://192.168.1.190:8096
+        siteMonitor: http://192.168.1.190:8096
+        description: movies, tv, music
+    - Jellyfin (remote):
+        icon: jellyfin.png
+        href: http://100.70.69.42:8096
+        siteMonitor: http://100.70.69.42:8096
+        description: via Tailscale
+    - Immich:
+        icon: immich.png
+        href: http://192.168.1.190:2283
+        siteMonitor: http://192.168.1.190:2283
+        description: photo library
+    - Immich (remote):
+        icon: immich.png
+        href: http://100.70.69.42:2283
+        siteMonitor: http://100.70.69.42:2283
+        description: via Tailscale
+
+- Management:
+    - Proxmox:
+        icon: proxmox.png
+        href: https://192.168.1.188:8006
+        siteMonitor: https://192.168.1.188:8006
+        description: hypervisor
+    - Proxmox (remote):
+        icon: proxmox.png
+        href: https://100.127.249.15:8006
+        siteMonitor: https://100.127.249.15:8006
+        description: via Tailscale
+    - Dockge:
+        icon: dockge.png
+        href: http://192.168.1.190:5001
+        siteMonitor: http://192.168.1.190:5001
+        description: compose stacks
+    - Dockge (remote):
+        icon: dockge.png
+        href: http://100.70.69.42:5001
+        siteMonitor: http://100.70.69.42:5001
+        description: via Tailscale
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: http://192.168.1.190:3001
+        siteMonitor: http://192.168.1.190:3001
+        description: uptime alerts
+        # needs a status page with slug "homelab" in Uptime Kuma
+        widget:
+          type: uptimekuma
+          url: http://192.168.1.190:3001
+          slug: homelab
+    - Uptime Kuma (remote):
+        icon: uptime-kuma.png
+        href: http://100.70.69.42:3001
+        siteMonitor: http://100.70.69.42:3001
+        description: via Tailscale
+
+- Storage:
+    - Scrutiny:
+        icon: scrutiny.png
+        href: http://192.168.1.190:8080
+        siteMonitor: http://192.168.1.190:8080
+        description: disk SMART health
+    - Scrutiny (remote):
+        icon: scrutiny.png
+        href: http://100.70.69.42:8080
+        siteMonitor: http://100.70.69.42:8080
+        description: via Tailscale
+    - Samba:
+        icon: samba.png
+        description: \192.168.1.190 (SMB shares)

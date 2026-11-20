@@ -2,7 +2,7 @@
 
 started as an HP office PC turned into a Proxmox VE server. on 11/12/26 i swapped it out for my old SFX gaming PC (i7-12700K, 32 GB DDR5, 1 TB NVMe), which is way more machine than the HP would've been even after upgrades. the plan is one host running two VMs, one being a Docker host for services, the other being a dev box for ML and embedded work. this repo exists for a few main reasons: to track everything in the lab, to contain every upgrade, change, and/or issue I've ran into, and to allow the whole lab to be rebuilt if need be
 
-> **status as of 11/18/26:** Proxmox VE 9 is running headless on the new hardware, reachable on LAN and remotely via Tailscale. the `docker-host` VM is up with Docker, and Jellyfin, Immich and Dockge are all running on it. next up: the 2 × 12 TB drives for a ZFS mirror, then moving media and photos onto it.
+> **status as of 11/20/26:** Proxmox VE 9 running headless, reachable on LAN and via Tailscale. `docker-host` runs Jellyfin, Immich, Dockge, Samba, Uptime Kuma, Scrutiny and Homepage. next up: the `dev` VM, then the 12 TB drives for a ZFS mirror.
 
 ## architecture
 
@@ -90,11 +90,14 @@ see [docs/network.md](docs/network.md)
 - [x] immich installed, admin set up, phone backup on
 - [x] dockge installed, docker.sock mount fixed, deploying stacks from my phone works
 - [x] took the `clean-docker` snapshot
-- [ ] raise docker-host RAM to 12 GB
+- [x] raise docker-host RAM to 12 GB
 - [ ] create the ZFS mirror `tank` and move `/srv/photos` and `/srv/media` onto it
 - [ ] add real media and stream to the TV
 - [ ] jellyfin hardware transcoding (iGPU passthrough)
-- [ ] samba file shares
+- [x] samba file share
+- [ ] point samba at `/srv/media`
+- [x] homepage dashboard
+- [ ] kuma status page for the homepage widget
 
 **phase 4: people**
 - [ ] partner: tailscale invite, jellyfin + immich accounts
@@ -111,11 +114,13 @@ see [docs/network.md](docs/network.md)
 - [ ] connect from VS Code Remote-SSH
 
 **phase 7: reliability and docs**
-- [ ] Uptime Kuma + Scrutiny monitoring
+- [x] Uptime Kuma + Scrutiny monitoring
+- [x] scrutiny collector cron on the host
 - [ ] nightly proxmox backups & one restore tested
 - [ ] off-site or offline copy of photos (3-2-1)
 - [x] github repo with README
-- [ ] commit every compose file (never `.env`) and the build log
+- [x] commit every compose file (never `.env`)
+- [ ] commit the build log
 
 ## services
 
@@ -125,8 +130,9 @@ see [docs/network.md](docs/network.md)
 | Jellyfin                  | docker-host  | media streaming (`:8096`)                       | **running** (software transcoding for now) |
 | Immich                    | docker-host  | photo library with phone auto backup (`:2283`)  | **running** |
 | Dockge                    | docker-host  | manage compose stacks from my phone             | **running** |
-| Samba                     | docker-host  | network shares and PC backups                   | planned |
-| Uptime Kuma + Scrutiny    | docker-host  | service uptime alerts and disk SMART health     | planned |
+| Samba                     | docker-host  | network shares and PC backups                   | **running** |
+| Uptime Kuma + Scrutiny    | docker-host  | service uptime alerts and disk SMART health     | **running** |
+| Homepage                  | docker-host  | one dashboard for everything (`:3010`)          | **running** |
 | Actual Budget + ntfy      | docker-host  | budgeting with a daily phone notification       | planned |
 | Inbox Zero                | docker-host or new VM | email sorting                          | planned |
 | JupyterLab + PlatformIO   | dev VM       | ML notebooks & my ESP32 project builds over USB passthrough | planned |
@@ -163,7 +169,12 @@ homelab/
 ├── proxmox/
 │   └── vms.md             # VM specs (cores, RAM, disks)
 ├── stacks/                # one folder per Docker Compose stack
+│   ├── dockge/
+│   ├── homepage/
+│   ├── immich/
 │   ├── jellyfin/
-│   └── immich/
+│   ├── samba/
+│   ├── scrutiny/
+│   └── uptimekuma/
 └── .gitignore             # ignores .env and data folders
 ```

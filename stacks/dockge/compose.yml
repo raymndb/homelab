@@ -1,0 +1,12 @@
+services: 
+  dockge:
+    image: louislam/dockge:1
+    ports:
+      - "5001:5001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+      - /home/raydockerhost/homelab/stacks:/home/raydockerhost/homelab/stacks
+    environment:
+      - DOCKGE_STACKS_DIR=/home/raydockerhost/homelab/stacks
+    restart: unless-stopped

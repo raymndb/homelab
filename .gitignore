@@ -15,3 +15,12 @@ stacks/*/postgres/
 Thumbs.db
 desktop.ini
 .vscode/
+
+# more container data
+stacks/*/influxdb/
+# homepage's config/ is hand-written yaml, not app data: keep it
+!stacks/homepage/config/
+
+# nano leftovers
+*.save
+*.save.*

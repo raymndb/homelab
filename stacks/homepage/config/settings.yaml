@@ -1,0 +1,14 @@
+title: homelab
+theme: dark
+color: slate
+headerStyle: clean
+layout:
+  Media:
+    style: row
+    columns: 2
+  Management:
+    style: row
+    columns: 2
+  Storage:
+    style: row
+    columns: 2

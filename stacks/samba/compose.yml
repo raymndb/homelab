@@ -1,0 +1,13 @@
+services:
+  samba:
+    image: dockurr/samba
+    container_name: samba
+    environment:
+      NAME: "shared"
+      USER: ${SAMBA_USER}
+      PASS: ${SAMBA_PASS}
+    ports:
+      - "445:445"
+    volumes:
+      - ./data:/shared
+    restart: unless-stopped
