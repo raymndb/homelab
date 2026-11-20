@@ -75,3 +75,10 @@
     - Samba:
         icon: samba.png
         description: \192.168.1.190 (SMB shares)
+
+- Dev:
+    - JupyterLab:
+        icon: jupyter.png
+        href: http://192.168.1.191:8888
+        siteMonitor: http://192.168.1.191:8888/login
+        description: notebooks on the dev VM

@@ -2,7 +2,7 @@
 
 started as an HP office PC turned into a Proxmox VE server. on 11/12/26 i swapped it out for my old SFX gaming PC (i7-12700K, 32 GB DDR5, 1 TB NVMe), which is way more machine than the HP would've been even after upgrades. the plan is one host running two VMs, one being a Docker host for services, the other being a dev box for ML and embedded work. this repo exists for a few main reasons: to track everything in the lab, to contain every upgrade, change, and/or issue I've ran into, and to allow the whole lab to be rebuilt if need be
 
-> **status as of 11/20/26:** Proxmox VE 9 running headless, reachable on LAN and via Tailscale. `docker-host` runs Jellyfin, Immich, Dockge, Samba, Uptime Kuma, Scrutiny and Homepage. next up: the `dev` VM, then the 12 TB drives for a ZFS mirror.
+> **status as of 11/20/26:** Proxmox VE 9 running headless, reachable on LAN and via Tailscale. `docker-host` runs Jellyfin, Immich, Dockge, Samba, Uptime Kuma, Scrutiny and Homepage; `dev` runs JupyterLab and PlatformIO. next up: the 12 TB drives for a ZFS mirror.
 
 ## architecture
 
@@ -78,7 +78,7 @@ see [docs/network.md](docs/network.md)
 - [x] running headless in its permanent spot on wired ethernet
 - [x] tailscale on the proxmox host
 - [x] tailscale key expiry disabled for the host and docker-host
-- [ ] reserve .188 and .190 in the router
+- [ ] reserve .188, .190 and .191 in the router
 - [ ] admin user with SSH keys & SSH password login turned off
 - [ ] check temperatures under load
 
@@ -110,7 +110,7 @@ see [docs/network.md](docs/network.md)
 - [ ] Inbox Zero email sorter (label-only for the first week)
 
 **phase 6: dev and ML**
-- [ ] `dev` VM (Python, JupyterLab, PlatformIO)
+- [x] `dev` VM (Python, JupyterLab, PlatformIO)
 - [ ] connect from VS Code Remote-SSH
 
 **phase 7: reliability and docs**
@@ -135,7 +135,7 @@ see [docs/network.md](docs/network.md)
 | Homepage                  | docker-host  | one dashboard for everything (`:3010`)          | **running** |
 | Actual Budget + ntfy      | docker-host  | budgeting with a daily phone notification       | planned |
 | Inbox Zero                | docker-host or new VM | email sorting                          | planned |
-| JupyterLab + PlatformIO   | dev VM       | ML notebooks & my ESP32 project builds over USB passthrough | planned |
+| JupyterLab + PlatformIO   | dev VM       | ML notebooks & my ESP32 project builds (`:8888`) | **running** |
 | Portainer, Home Assistant, Gitea, a local LLM | tbd | extras once the basics are stable | later |
 
 compose files live in [stacks/](stacks/). real secrets stay in `.env` files on the server only.

@@ -7,8 +7,9 @@ LAN is `192.168.1.0/24` behind the Fios router. everything is wired ethernet; pr
 | router        |                | `192.168.1.1`       | gateway + DNS |
 | proxmox host  | `homelab.home` | `192.168.1.188/24`  | `https://192.168.1.188:8006` |
 | docker-host (VM 100) | `docker-host` | `192.168.1.190/24` | SSH, services below |
+| dev (VM 101)  | `dev`          | `192.168.1.191/24`  | SSH, JupyterLab `http://192.168.1.191:8888` |
 
-both IPs are set statically on the machines. **todo:** reserve .188 and .190 in the router's DHCP settings (pointed at the new hardware's MAC).
+all three IPs are set statically on the machines. **todo:** reserve .188, .190 and .191 in the router's DHCP settings (pointed at the new hardware's MAC).
 
 ## services on docker-host
 

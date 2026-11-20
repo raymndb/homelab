@@ -12,3 +12,6 @@ layout:
   Storage:
     style: row
     columns: 2
+  Dev:
+    style: row
+    columns: 2

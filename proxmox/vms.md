@@ -6,7 +6,7 @@
 | --------- | ----- |
 | OS        | Ubuntu Server 24.04 LTS |
 | CPU       | 4 cores, type `host` |
-| RAM       | 8 GB (**todo:** raise to 12 GB, Immich wants at least 6 GB) |
+| RAM       | 12 GB |
 | disk      | 100 GB, Discard + SSD emulation on |
 | network   | `ens18`, static `192.168.1.190/24`, gateway/DNS `192.168.1.1` |
 | extras    | QEMU guest agent on, Tailscale, Docker (get.docker.com script) |
@@ -18,9 +18,24 @@ data dirs (single copy on the NVMe until the ZFS mirror exists, so phone cloud b
 
 stacks live in `~/homelab/stacks/<name>/` on the VM.
 
+## 101 · dev
+
+| setting   | value |
+| --------- | ----- |
+| OS        | Ubuntu 24.04 LTS cloud image, set up with cloud-init |
+| CPU       | 6 cores, type `host` |
+| RAM       | 10 GB, no ballooning |
+| disk      | 100 GB, Discard + SSD emulation on |
+| network   | static `192.168.1.191/24`, gateway/DNS `192.168.1.1` |
+| user      | `raydev`, SSH key only |
+| extras    | QEMU guest agent, Python 3.12, git, build-essential, PlatformIO (pipx), JupyterLab |
+
+- JupyterLab runs as the `jupyterlab` systemd service on `:8888`, venv in `~/venvs/jupyter`, notebooks in `~/projects`
+- token is in `~/.jupyter/jupyter_server_config.py`
+- PlatformIO udev rules installed, `raydev` is in `dialout`. USB passthrough still to do
+
 ## planned
 
 | VM     | purpose | notes |
 | ------ | ------- | ----- |
-| `dev`  | Python, JupyterLab, PlatformIO, VS Code Remote-SSH | USB passthrough for flashing ESP32s |
 | `apps` | Inbox Zero (own DB + Redis) | 2 cores, 4 GB, or just raise docker-host to 16 GB instead |
