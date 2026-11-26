@@ -24,3 +24,6 @@ stacks/*/influxdb/
 # nano leftovers
 *.save
 *.save.*
+
+# claude workspace notes (private, links the handbook)
+CLAUDE.md
