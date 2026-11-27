@@ -95,7 +95,7 @@ see [docs/network.md](docs/network.md)
 - [ ] add real media and stream to the TV
 - [ ] jellyfin hardware transcoding (iGPU passthrough)
 - [x] samba file share
-- [ ] point samba at `/srv/media`
+- [x] point samba at `/srv/media`
 - [x] homepage dashboard
 - [ ] kuma status page for the homepage widget
 
