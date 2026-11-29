@@ -16,7 +16,6 @@ all three IPs are set statically on the machines. **todo:** reserve .188, .190 a
 | service  | port   | URL |
 | -------- | ------ | --- |
 | Jellyfin | `8096` | `http://192.168.1.190:8096` |
-| Plex     | `32400` | `http://192.168.1.190:32400/web` (host network, LAN only) |
 | Immich   | `2283` | `http://192.168.1.190:2283` |
 | Dockge   | `5001` | `http://192.168.1.190:5001` |
 | Samba    | `445`  | `\\192.168.1.190\shared` |

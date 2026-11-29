@@ -13,12 +13,6 @@
         href: http://100.70.69.42:8096
         siteMonitor: http://100.70.69.42:8096
         description: via Tailscale
-    # lan only: plex needs a paid pass to stream away from home
-    - Plex:
-        icon: plex.png
-        href: http://192.168.1.190:32400/web
-        siteMonitor: http://192.168.1.190:32400/identity
-        description: for the tv app
     - Immich:
         icon: immich.png
         href: http://192.168.1.190:2283

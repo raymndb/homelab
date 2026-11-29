@@ -127,8 +127,7 @@ see [docs/network.md](docs/network.md)
 | service                   | where        | why                                             | status |
 | ------------------------- | ------------ | ----------------------------------------------- | ------ |
 | Tailscale                 | host + docker-host | remote access, no open ports              | **running** |
-| Jellyfin                  | docker-host  | media streaming (`:8096`)                       | **running** (software transcoding for now) |
-| Plex                      | docker-host  | for the TV, which has no jellyfin app (`:32400`, LAN only) | **running** |
+| Jellyfin                  | docker-host  | media streaming (`:8096`), astra app on the fire tv | **running** (software transcoding for now) |
 | Immich                    | docker-host  | photo library with phone auto backup (`:2283`)  | **running** |
 | Dockge                    | docker-host  | manage compose stacks from my phone             | **running** |
 | Samba                     | docker-host  | network shares and PC backups                   | **running** |
@@ -174,7 +173,6 @@ homelab/
 │   ├── homepage/
 │   ├── immich/
 │   ├── jellyfin/
-│   ├── plex/
 │   ├── samba/
 │   ├── scrutiny/
 │   └── uptimekuma/
