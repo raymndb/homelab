@@ -1,8 +1,8 @@
-# my homelab!
+### my homelab!
 
-one small Proxmox VE server (my old SFX gaming PC: i7-12700K, 32 GB DDR5, 1 TB NVMe) running two VMs: `docker-host` for services, and `dev` for ML and embedded work. this repo tracks everything in the lab, every change or issue i run into, and has what i need to rebuild it.
+a Proxmox VE server (my old SFX gaming PC: i7-12700K, 32 GB DDR5, 1 TB NVMe) running two VMs: `docker-host` for services, and `dev` for various projects. this repo exists as a tracker, log, and failsafe if i break anything
 
-## architecture
+### architecture chart
 
 ```mermaid
 flowchart TB
@@ -33,10 +33,7 @@ flowchart TB
     repo -- "stacks copied over" --> dh
     devices -- "LAN or Tailscale" --> host
 ```
-
-everything is wired ethernet, and remote access is Tailscale only, with no ports forwarded on the router.
-
-## services
+### services
 
 | service | where | why | status |
 | ------- | ----- | --- | ------ |
@@ -54,11 +51,7 @@ everything is wired ethernet, and remote access is Tailscale only, with no ports
 | Actual Budget | docker-host | budgeting | planned |
 | Inbox Zero | docker-host or new VM | email sorting | planned |
 
-compose files live in [stacks/](stacks/). real secrets stay in `.env` files on the server only.
-
-## roadblocks thus far
-
-full write-ups are in [docs/runbooks/](docs/runbooks/)
+### roadblocks
 
 | issue | cause | fix |
 | ------- | ----- | --- |
