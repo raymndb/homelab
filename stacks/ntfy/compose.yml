@@ -1,0 +1,46 @@
+# ntfy on docker-host, plus a relay that pulls Today's run from Life OS.
+# The relay calls out, so nothing on the homelab is exposed to the internet.
+services:
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: ntfy
+    command: serve
+    init: true
+    environment:
+      - TZ=America/New_York
+      - NTFY_BASE_URL=${NTFY_BASE_URL}
+      - NTFY_UPSTREAM_BASE_URL=https://ntfy.sh # wakes the iPhone; sends a message ID, not the text
+      - NTFY_CACHE_FILE=/var/lib/ntfy/cache.db
+    volumes:
+      - ./data:/var/lib/ntfy
+    ports:
+      - 8090:80
+    restart: unless-stopped
+
+  lifeos-relay:
+    image: curlimages/curl:latest
+    container_name: lifeos-relay
+    init: true
+    depends_on:
+      - ntfy
+    environment:
+      - LIFEOS_URL=${LIFEOS_URL}
+      - LIFEOS_TOKEN=${LIFEOS_TOKEN}
+      - NTFY_TOPIC=${NTFY_TOPIC}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        send() { curl -fsS -m 15 -o /dev/null -H 'Content-Type: application/json' --data-binary "$$1" http://ntfy/; }
+        until send "{\"topic\":\"$$NTFY_TOPIC\",\"title\":\"Life OS\",\"message\":\"Connected. Your run will show up here.\"}"; do sleep 3; done
+        last=$$(date +%s)
+        while true; do
+          sleep 60
+          now=$$(date +%s)
+          # On any failure, keep the old start time and try the same window again.
+          curl -fsS -m 20 -o /tmp/due -H "Authorization: Bearer $$LIFEOS_TOKEN" \
+            "$$LIFEOS_URL/api/due?topic=$$NTFY_TOPIC&since=$$last&until=$$now" || continue
+          ok=1
+          while IFS= read -r line; do send "$$line" || ok=0; done < /tmp/due
+          [ "$$ok" = 1 ] && last=$$now
+        done
+    restart: unless-stopped

@@ -1,6 +1,6 @@
 # build log
 
-a running record of turning an HP office PC into a Proxmox VE homelab (and then moving it to better hardware): what i did, what broke, and how i fixed it. problems are written up in [runbooks/](runbooks/).
+a running record of building my Proxmox VE homelab: what i did, what broke, and how i fixed it. problems are written up in [runbooks/](runbooks/).
 
 ## 2026-11-02: planning and placement
 
@@ -12,7 +12,7 @@ a running record of turning an HP office PC into a Proxmox VE homelab (and then 
 ## 2026-11-04: bootable USB and first install
 
 1. downloaded the Proxmox VE ISO and flashed it to a USB drive (balenaEtcher, or Rufus in **DD Image** mode).
-2. plugged in ethernet, booted the HP from USB (F9), started the graphical installer.
+2. plugged in ethernet, booted from USB, started the graphical installer.
 3. installer aborted with `Unable to set up timer: out of range` ([runbook](runbooks/01-installer-timer-out-of-range.md)). fixed the BIOS clock and reran it.
 4. management network screen: picked the wired NIC, set an FQDN hostname, and replaced the pre-filled IPv6 address with a static IPv4 ([runbook](runbooks/02-installer-prefilled-ipv6.md)).
 
@@ -27,14 +27,12 @@ a running record of turning an HP office PC into a Proxmox VE homelab (and then 
 6. switched to the no-subscription repo and updated ([runbook](runbooks/03-enterprise-repo-401.md)).
 7. shut down from the web UI, moved it to the drawer (ethernet first, then power). web UI came straight back at the same IP.
 8. installed Tailscale on the host (`curl -fsSL https://tailscale.com/install.sh | sh`, then `tailscale up`) + the app on my laptop and phone. web UI loads remotely over the host's Tailscale IP. no port forwarding.
-9. drive check: `lsblk -d -o name,rota,size,model` showed `ROTA 1`, so proxmox was on a 1 TB spinning HDD.
+9. drive check: `lsblk -d -o name,rota,size,model` showed `ROTA 1`, so proxmox was on a spinning HDD. didn't build anything on it.
 
-**decision:** don't build real services on the HDD. original plan was to order an NVMe SSD + a second 8 GB stick and reinstall.
+## 2026-11-12: current hardware
 
-## 2026-11-12: moved to new hardware
-
-1. swapped the HP for my old SFX PC (i7-12700K, 32 GB DDR5, 1 TB NVMe) instead of upgrading the HP.
-2. fresh proxmox install on the NVMe with the same settings: `homelab.home`, `192.168.1.188/24`, gateway/DNS `192.168.1.1`. kept the HP off during install to avoid an IP clash.
+1. moved to my old SFX PC (i7-12700K, 32 GB DDR5, 1 TB NVMe).
+2. fresh proxmox install on the NVMe with the same settings: `homelab.home`, `192.168.1.188/24`, gateway/DNS `192.168.1.1`.
 3. moved it to the drawer on wired ethernet; web UI came back at the same address.
 4. redid on the new machine: no-subscription repo, Tailscale (deleted the old `homelab` entry first, new 100.x IP), key expiry off, BIOS Restore on AC Power Loss.
 
@@ -56,12 +54,41 @@ a running record of turning an HP office PC into a Proxmox VE homelab (and then 
 4. **dockge:** installed for managing stacks from my phone. fixed its `docker.sock` mount so jellyfin and immich show up in it, reset the dockge password, and deploying new stacks from my phone works.
 5. took the `clean-docker` snapshot of docker-host.
 
+## 2026-11-20: dashboard, monitoring, dev VM
+
+1. by now Samba, Uptime Kuma and Scrutiny were running too. scrutiny's dashboard stayed empty until i switched to the `latest-omnibus` image; the older one couldn't identify NVMe drives.
+2. scrutiny's collector runs on the proxmox host every 15 minutes from cron.
+3. **homepage:** deployed on `:3010` with LAN and Tailscale tiles for each service.
+4. raised docker-host to 12 GB RAM.
+5. **dev VM:** built VM 101 from the Ubuntu 24.04 cloud image (6 cores, 10 GB RAM, 100 GB disk) with Python, PlatformIO and JupyterLab. snapshot `clean-dev`.
+
+## 2026-11-26: samba and the ESP32 project
+
+1. moved my ESP32 project onto the dev VM, edited over VS Code Remote-SSH.
+2. pointed samba at `/srv/media` so files i copy over show up in jellyfin.
+3. fixed immich's timezone. `.env` changes need `docker compose up -d`, a restart keeps the old environment.
+
+## 2026-11-28: more storage, jellyfin on the TV
+
+1. ubuntu's installer had only given `/` half of docker-host's disk. grew it with `lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv`.
+2. added a 400 GB virtual disk for `/srv/media` so movies can't fill up `/`.
+3. tried plex for the fire tv, but it never connected: the router's DNS won't resolve `plex.direct`. removed it and used the astra app, which is a jellyfin client.
+
+## 2026-11-29: temps
+
+1. load tested the host: 25°C idle, 63°C peak on all 20 threads.
+
+## december 2026: ntfy and NetBox
+
+1. **ntfy:** running on docker-host (`:8090`) for phone notifications, plus a small relay that polls my own app, so nothing is exposed to the internet.
+2. **NetBox:** running on the dev VM (`:8000`) in Docker.
+3. Tailscale on the dev VM too.
+
 ## decisions
 
 | decision | choice | why |
 | -------- | ------ | --- |
 | base OS  | Proxmox VE | VMs and containers side by side, snapshots, ZFS |
-| hardware | old SFX PC instead of upgrading the HP | already had an NVMe, 32 GB RAM and a much faster CPU |
 | network  | wired ethernet only | proxmox bridges can't run over Wi-Fi |
 | location | drawer, front and back open | out of the way; front-to-back airflow |
 | remote access | Tailscale | no ports opened on the router |
