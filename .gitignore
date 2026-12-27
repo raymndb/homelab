@@ -9,6 +9,7 @@ stacks/*/cache/
 stacks/*/data/
 stacks/*/library/
 stacks/*/postgres/
+stacks/*/backups/
 
 # OS / editor junk
 .DS_Store
@@ -24,3 +25,7 @@ stacks/*/influxdb/
 # nano leftovers
 *.save
 *.save.*
+
+# python
+__pycache__/
+.pytest_cache/

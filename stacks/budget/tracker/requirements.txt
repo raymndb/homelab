@@ -1,0 +1,2 @@
+actualpy==0.23.0
+tzdata

@@ -1,0 +1,30 @@
+# Actual Budget, plus a tracker that sends safe-to-spend to my phone and fills in my Life OS check-in
+# first run: see README.md
+services:
+  actual:
+    image: actualbudget/actual-server:26.12.0   # pinned: the tracker reads its database, so update both together
+    container_name: actual
+    user: "1000:1000"
+    ports:
+      - "5006:5006"   # needs HTTPS in a browser: tailscale serve
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  tracker:
+    build: ./tracker
+    container_name: budget-tracker
+    init: true
+    user: "1000:1000"
+    depends_on:
+      - actual
+    environment:
+      - TZ=America/New_York
+    env_file:
+      - path: ../ntfy/.env   # NTFY_TOPIC, LIFEOS_URL and LIFEOS_TOKEN, so they live in one place
+        required: false
+      - .env
+    volumes:
+      - ./data:/data:ro
+      - ./backups:/backups
+    restart: unless-stopped

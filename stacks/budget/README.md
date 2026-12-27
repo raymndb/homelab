@@ -1,0 +1,37 @@
+# budget
+
+Actual Budget (`:5006`) is the ledger. `tracker/` adds what it doesn't do:
+
+- **8:45 am:** pulls bank transactions, then sends safe to spend until payday to my phone
+- **sunday 6:40 pm:** the week's spending, house fund pace, and fills in the month's Life OS check-in
+- **3:30 am:** backs up Actual's data to `backups/`, keeps 14
+
+safe to spend = checking − bills due before payday − what's still to move to the house fund − buffer
+
+## setup
+
+1. on docker-host, in `~/homelab/stacks/budget`: `mkdir -p data backups && cp .env.example .env && docker compose up -d actual`
+2. Actual needs HTTPS. turn on HTTPS certificates in the Tailscale admin console, then `sudo tailscale serve --bg 5006` and open the address it prints
+3. set a password and pick "start fresh"
+4. add accounts, through SimpleFIN or a CSV import. name each loan and card exactly like the debt in Life OS, that's how the check-in matches them
+5. add a schedule for every bill. making it from a real transaction is best, since the payee then matches when the bank reports it
+6. fill in `.env`, then `docker compose run --rm tracker python tracker.py setup`. it checks the settings and adds the categories
+7. `docker compose up -d`, then `docker exec budget-tracker python tracker.py morning` to get one on the phone now
+
+add `--dry-run` to `morning` or `sunday` to print it instead of sending it.
+
+## good to know
+
+- a bill due on payday comes out of that paycheck, so it isn't subtracted
+- credit card purchases don't lower the number until the card is paid. schedule the card payment as a bill
+- a bill the tracker can't match to a payment stays on the list up to 5 days past due, so the number can be too low but the message shows why
+- a check-in saved by hand in Life OS beats the tracker's for that month
+- backups sit on the same NVMe as everything else until the drives come
+
+## restore
+
+`docker compose down`, move `data` aside, `tar xzf backups/actual-<date>.tar.gz`, `docker compose up -d`
+
+## tests
+
+in `tracker/`: `pip install -r requirements.txt pytest && pytest`
