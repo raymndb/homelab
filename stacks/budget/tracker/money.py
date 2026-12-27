@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from statistics import median_low
 
 # A bill can post a few days before or after its due date (weekends, slow ACH).
 GRACE = timedelta(days=5)
@@ -30,12 +31,50 @@ def next_payday(today: date, payday: date, every: int) -> date:
     return today + timedelta(days=every - (today - payday).days % every)
 
 
-def safe_to_spend(checking: Decimal, bills: list[Bill], payday: date, house_transfer: Decimal, buffer: Decimal) -> Decimal:
-    """What's left in checking once everything due before payday is paid. Negative means short.
+def horizon(today: date, first: date, every: int) -> list[date]:
+    """The next paydays, up to the first one at least 31 days out, so every monthly bill is in view once."""
+    out = [first]
+    while (out[-1] - today).days < 31:
+        out.append(out[-1] + timedelta(days=every))
+    return out
 
-    A bill due on payday comes out of that paycheck, so it doesn't count.
+
+def usual_pay(deposits: list[tuple[date, Decimal]], today: date, first: date, every: int) -> Decimal | None:
+    """The typical paycheck: the biggest deposit around each of the last 4 paydays, middle one, rounded down to a real one."""
+    found = []
+    for n in range(1, 5):
+        payday = first - timedelta(days=n * every)
+        near = [amount for on, amount in deposits if -3 <= (on - payday).days <= 1 and on <= today]
+        found += [max(near)] if near else []
+    return median_low(found) if found else None
+
+
+@dataclass(frozen=True)
+class Plan:
+    left: Decimal  # safe to spend before `until`. Negative: short by that much, by `until`
+    until: date
+    held: Decimal  # in checking now, but needed for what comes after the next payday
+
+
+def safe_to_spend(checking: Decimal, bills: list[Bill], paydays: list[date], today: date, buffer: Decimal,
+                  pay: Decimal = Decimal(0), save: Decimal = Decimal(0), save_now: Decimal = Decimal(0),
+                  paid_early: bool = False) -> Plan:
+    """The steady daily amount that gets through every payday in view, times the days until the next one.
+
+    A bill due on payday comes out of that paycheck. `save` leaves with each paycheck, `save_now` is what's still to
+    move this pay period. `paid_early` means the next paycheck is already in checking.
     """
-    return checking - sum(b.amount for b in bills if b.due < payday) - house_transfer - buffer
+    cash = []
+    for i, payday in enumerate(paydays):
+        checks = max(0, i - paid_early)
+        due = sum(b.amount for b in bills if b.due < payday)
+        cash.append(checking + checks * pay - due - save_now - i * save - buffer)
+    short = next((i for i, c in enumerate(cash) if c < 0), None)
+    if short is not None:
+        return Plan(cash[short], paydays[short], Decimal(0))
+    days = [(p - today).days for p in paydays]
+    left = min(c * days[0] / d for c, d in zip(cash, days))
+    return Plan(left, paydays[0], cash[0] - left)
 
 
 def unpaid(name: str, amount: Decimal, dates: list[date], payments: list[Payment], today: date,

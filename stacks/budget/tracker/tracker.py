@@ -22,7 +22,8 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from ledger import LedgerError, open_ledger
-from money import check_in, house_ready, house_target, next_payday, safe_to_spend
+from money import (Plan, check_in, horizon, house_ready, house_target, next_payday, safe_to_spend,
+                   usual_pay)
 
 log = logging.getLogger("tracker")
 TZ = ZoneInfo("America/New_York")
@@ -37,11 +38,13 @@ class Config:
     actual_password: str
     actual_file: str
     checking: str
+    savings: str
     house: str
     emergency: str
     payday: date
     every: int
-    house_transfer: Decimal
+    save: Decimal | None  # per payday. None: a tenth of the paycheck
+    paycheck: Decimal | None  # None: worked out from recent deposits
     buffer: Decimal
     ntfy_url: str
     ntfy_topic: str
@@ -56,14 +59,15 @@ def load_config(env=os.environ) -> Config:
         raise LedgerError("Missing in .env: " + ", ".join(bad))
     try:
         payday, every = date.fromisoformat(get("PAYDAY")), int(get("PAY_EVERY_DAYS", "14"))
-        transfer, buffer = Decimal(get("HOUSE_TRANSFER", "0")), Decimal(get("BUFFER", "0"))
+        buffer = Decimal(get("BUFFER", "0"))
+        save, paycheck = (Decimal(get(k)) if get(k) else None for k in ("SAVE_PER_PAYDAY", "PAYCHECK"))
     except (ValueError, InvalidOperation):
         raise LedgerError("In .env, PAYDAY must look like 2027-01-08 and the amounts must be plain numbers.")
     if every < 1:
         raise LedgerError("In .env, PAY_EVERY_DAYS must be 7 or 14.")
     return Config(get("ACTUAL_URL", "http://actual:5006"), get("ACTUAL_PASSWORD"), get("ACTUAL_FILE", "My Finances"),
-                  get("CHECKING_ACCOUNT", "Checking"), get("HOUSE_ACCOUNT"), get("EMERGENCY_ACCOUNT"),
-                  payday, every, transfer, buffer, get("NTFY_URL", "http://192.168.1.190:8090"), get("NTFY_TOPIC"),
+                  get("CHECKING_ACCOUNT", "Checking"), get("SAVINGS_ACCOUNT"), get("HOUSE_ACCOUNT"), get("EMERGENCY_ACCOUNT"),
+                  payday, every, save, paycheck, buffer, get("NTFY_URL", "http://192.168.1.190:8090"), get("NTFY_TOPIC"),
                   get("LIFEOS_URL").rstrip("/"), get("LIFEOS_TOKEN"))
 
 
@@ -79,40 +83,65 @@ def day(d: date, today: date) -> str:
 
 @dataclass
 class Safe:
-    left: Decimal
+    plan: Plan
     payday: date
     checking: Decimal
-    bills: list
-    transfer: Decimal  # still to move to the house fund this pay period
+    bills: list  # everything in view, soonest first
+    pay: Decimal | None  # the usual paycheck, None if there's no sign of one
+    save: Decimal  # still to move to savings this pay period
     newest: date | None
 
 
 def find_safe(cfg: Config, led, today: date) -> Safe:
     checking = led.account(cfg.checking)
-    house = led.account(cfg.house) if cfg.house else None
+    savings = [led.account(n) for n in dict.fromkeys((cfg.savings, cfg.house, cfg.emergency)) if n]
     payday = next_payday(today, cfg.payday, cfg.every)
-    bills = led.bills(checking, payday, skip_transfers_to=house if cfg.house_transfer else None)
-    moved = led.deposits(house, payday - timedelta(days=cfg.every)) if house else Decimal(0)
-    transfer = max(Decimal(0), cfg.house_transfer - moved)
+    income = led.income(checking, payday - timedelta(days=5 * cfg.every))
+    pay = cfg.paycheck if cfg.paycheck is not None else usual_pay(income, today, payday, cfg.every)
+    # Without a paycheck to count on, only look as far as the next payday.
+    paydays = horizon(today, payday, cfg.every) if pay else [payday]
+    save = cfg.save if cfg.save is not None else (pay or Decimal(0)) / 10
+    moved = sum((led.deposits(a, payday - timedelta(days=cfg.every)) for a in savings), Decimal(0))
+    save_now = max(Decimal(0), save - moved)
+    early = bool(pay) and any(on >= payday - timedelta(days=3) and amount >= pay * 4 / 5 for on, amount in income)
+    bills = led.bills(checking, paydays[-1], skip_transfers_to=savings if save else ())
     recent, balance = led.transactions(checking), led.balance(checking)
-    return Safe(safe_to_spend(balance, bills, payday, transfer, cfg.buffer), payday, balance,
-                bills, transfer, recent[0].get_date() if recent else None)
+    plan = safe_to_spend(balance, bills, paydays, today, cfg.buffer, pay or Decimal(0), save, save_now, early)
+    return Safe(plan, payday, balance, bills, pay, save_now, recent[0].get_date() if recent else None)
 
 
 def headline(s: Safe, today: date) -> str:
-    until = day(s.payday, today)
-    return f"Safe to spend until {until}: {usd(s.left)}" if s.left >= 0 else f"Short {usd(-s.left)} until {until}"
+    until = day(s.plan.until, today)
+    left = s.plan.left
+    return f"Safe to spend until {until}: {usd(left)}" if left >= 0 else f"Short {usd(-left)} by {until}"
+
+
+def listed(bills: list) -> str:
+    return ", ".join(f"{b.name} {usd(b.amount)} ({b.due:%b} {b.due.day})" for b in bills)
 
 
 def morning_text(cfg: Config, s: Safe, failed: list[str], today: date) -> str:
+    now = [b for b in s.bills if b.due < s.payday]
+    later = [b for b in s.bills if b.due >= s.payday]
     lines = []
-    if s.left > 0:
-        lines.append(f"About {usd(s.left / (s.payday - today).days)} a day.")
-    parts = [f"Checking {usd(s.checking)}"]
-    parts += [f"{b.name} {usd(b.amount)} ({b.due:%b} {b.due.day})" for b in s.bills]
-    parts += [f"house fund {usd(s.transfer)}"] if s.transfer else []
-    parts += [f"buffer {usd(cfg.buffer)}"] if cfg.buffer else []
-    lines.append(", minus ".join(parts[:2]) + "".join(", " + p for p in parts[2:]) + ".")
+    if s.plan.left > 0:
+        lines.append(f"About {usd(s.plan.left / (s.payday - today).days)} a day.")
+    lines.append(f"Checking has {usd(s.checking)}.")
+    if now:
+        lines.append(f"Due before {day(s.payday, today)}: {listed(now)}.")
+    if s.plan.left < 0:
+        lines += [f"Then: {listed([b for b in later if b.due < s.plan.until])}."] if s.plan.until > s.payday else []
+    elif s.plan.held >= 1:
+        soon = [b for b in later if b.due < s.payday + timedelta(days=cfg.every)]
+        lines.append(f"Held for later bills: {usd(s.plan.held)}" + (f". Next: {listed(soon)}." if soon else "."))
+    if s.save >= 1:
+        lines.append(f"Move to savings: {usd(s.save)}.")
+    if cfg.buffer:
+        lines.append(f"Buffer: {usd(cfg.buffer)}.")
+    if s.pay:
+        lines.append(f"Counts on {usd(s.pay)} each payday.")
+    else:
+        lines.append("No recent paycheck found, so this only covers bills until payday.")
     if s.payday - timedelta(days=cfg.every) == today:
         lines.append("Payday today: this is low until your paycheck shows up in Actual.")
     return "\n".join(lines + warnings(s, failed, today))
@@ -287,7 +316,7 @@ def setup(cfg: Config) -> None:
     with open_ledger(cfg, datetime.now(TZ).date()) as led:
         print("Categories added:", ", ".join(led.add_categories()) or "none, they're all there")
         print("Accounts:", ", ".join(led.balances()) or "none yet, add them in Actual")
-        for key in ("checking", "house", "emergency"):
+        for key in ("checking", "savings", "house", "emergency"):
             if getattr(cfg, key):
                 led.account(getattr(cfg, key))
     n = get_numbers(cfg)

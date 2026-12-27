@@ -64,8 +64,8 @@ class Ledger:
     def transactions(self, account=None, since: date | None = None) -> list[Transactions]:
         return [t for t in self.every(account, since) if not t.starting_balance_flag]
 
-    def bills(self, checking, payday: date, skip_transfers_to=None) -> list[Bill]:
-        """Unpaid scheduled bills that come out of checking before payday."""
+    def bills(self, checking, payday: date, skip_transfers_to=()) -> list[Bill]:
+        """Unpaid scheduled bills that come out of checking before that date. Skips transfers to the given accounts."""
         today = self.today
         payees = {p.id: p for p in get_payees(self.s)}
         payments = [Payment(t.get_date(), dollars(-t.amount), t.payee_id, t.schedule_id)
@@ -91,7 +91,7 @@ class Ledger:
                 payee_id = next((p.id for p in payees.values() if p.transfer_acct == account_id), None)
             elif account_id and account_id != checking.id:
                 continue
-            if skip_transfers_to and transfer_to == skip_transfers_to.id:
+            if transfer_to and transfer_to in {a.id for a in skip_transfers_to}:
                 continue
             start = today - 2 * GRACE
             dates = ([date.fromisoformat(when[:10])] if isinstance(when, str)
@@ -103,6 +103,11 @@ class Ledger:
 
     def deposits(self, account, since: date) -> Decimal:
         return dollars(sum(t.amount for t in self.transactions(account, since) if t.amount > 0))
+
+    def income(self, account, since: date) -> list[tuple[date, Decimal]]:
+        """Money in that isn't a transfer between accounts here."""
+        return [(t.get_date(), dollars(t.amount)) for t in self.transactions(account, since)
+                if t.amount > 0 and not t.transferred_id and not (t.payee and t.payee.transfer_acct)]
 
     def growth(self, account, window: int = 90) -> tuple[Decimal, int] | None:
         """(change, days) over the last 90 days, or since the account's first day. None under 4 weeks."""

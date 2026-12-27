@@ -7,7 +7,7 @@ import pytest
 
 import tracker
 from ledger import LedgerError
-from money import Bill
+from money import Bill, Plan
 
 ENV = {"ACTUAL_PASSWORD": "x", "PAYDAY": "2027-01-08", "PAY_EVERY_DAYS": "7", "NTFY_TOPIC": "t", "BUFFER": "100"}
 TODAY = date(2027, 1, 4)  # a Monday
@@ -39,21 +39,39 @@ def test_config_names_what_is_missing():
         tracker.load_config(ENV | {"PAYDAY": "1/8/27"})
 
 
-def safe(left, payday=date(2027, 1, 8), **kw):
-    return tracker.Safe(D(left), payday, D(500), kw.get("bills", []), D(0), kw.get("newest", TODAY))
+def safe(left, until=date(2027, 1, 8), held=0, **kw):
+    return tracker.Safe(Plan(D(left), until, D(held)), date(2027, 1, 8), D(500), kw.get("bills", []), kw.get("pay", D(1000)),
+                        D(kw.get("save", 0)), kw.get("newest", TODAY))
 
 
 def test_headline():
     assert tracker.headline(safe(320), TODAY) == "Safe to spend until Friday: $320"
-    assert tracker.headline(safe(-38), TODAY) == "Short $38 until Friday"
-    assert tracker.headline(safe(320, date(2027, 1, 15)), TODAY) == "Safe to spend until Fri Jan 15: $320"
+    assert tracker.headline(safe(-38), TODAY) == "Short $38 by Friday"
+    assert tracker.headline(safe(-38, date(2027, 1, 15)), TODAY) == "Short $38 by Fri Jan 15"
+
+
+BILLS = [Bill("Phone", date(2027, 1, 6), D(80)), Bill("Rent", date(2027, 1, 9), D(750)), Bill("Gym", date(2027, 1, 20), D(20))]
 
 
 def test_morning_text():
-    cfg = tracker.load_config(ENV)
-    s = safe(320, bills=[Bill("Phone", date(2027, 1, 6), D(80))])
-    assert tracker.morning_text(cfg, s, [], TODAY) == (
-        "About $80 a day.\nChecking $500, minus Phone $80 (Jan 6), buffer $100.")
+    text = tracker.morning_text(tracker.load_config(ENV), safe(120, held=100, save=100, bills=BILLS), [], TODAY)
+    assert text == ("About $30 a day.\nChecking has $500.\nDue before Friday: Phone $80 (Jan 6).\n"
+                    "Held for later bills: $100. Next: Rent $750 (Jan 9).\nMove to savings: $100.\nBuffer: $100.\n"
+                    "Counts on $1,000 each payday.")
+
+
+def test_morning_text_names_what_makes_it_short_later():
+    text = tracker.morning_text(tracker.load_config(ENV), safe(-50, date(2027, 1, 15), bills=BILLS), [], TODAY)
+    assert "Then: Rent $750 (Jan 9)." in text and "a day" not in text
+
+
+def test_no_paycheck_found_is_said():
+    assert "No recent paycheck" in tracker.morning_text(tracker.load_config(ENV), safe(5, pay=None), [], TODAY)
+
+
+def test_savings_setting():
+    assert tracker.load_config(ENV).save is None
+    assert tracker.load_config(ENV | {"SAVE_PER_PAYDAY": "0"}).save == 0
 
 
 def test_says_when_the_number_may_be_old():

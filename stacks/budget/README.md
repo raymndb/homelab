@@ -6,7 +6,7 @@ Actual Budget (`:5006`) is the ledger. `tracker/` adds what it doesn't do:
 - **sunday 6:40 pm:** the week's spending, house fund pace, and fills in the month's Life OS check-in
 - **3:30 am:** backs up Actual's data to `backups/`, keeps 14
 
-safe to spend = checking − bills due before payday − what's still to move to the house fund − buffer
+safe to spend looks about a month ahead: checking + the paychecks to come − every bill due − savings from each check − buffer. it's the steady daily amount that never runs short, times the days until payday. so rent due right after payday is already held back
 
 ## setup
 
@@ -22,7 +22,7 @@ add `--dry-run` to `morning` or `sunday` to print it instead of sending it.
 
 ## good to know
 
-- a bill due on payday comes out of that paycheck, so it isn't subtracted
+- a bill due on payday comes out of that paycheck. if the check can't cover it, the money is held back now
 - credit card purchases don't lower the number until the card is paid. schedule the card payment as a bill
 - a bill the tracker can't match to a payment stays on the list up to 5 days past due, so the number can be too low but the message shows why
 - a check-in saved by hand in Life OS beats the tracker's for that month
