@@ -7,7 +7,7 @@
 | OS        | Ubuntu Server 24.04 LTS |
 | CPU       | 4 cores, type `host` |
 | RAM       | 12 GB |
-| disks     | `scsi0` 100 GB for the OS, `scsi1` 400 GB (ext4, label `media`) at `/srv/media` |
+| disks     | `scsi0` 100 GB for the OS, `scsi1` 400 GB (ext4, label `media`) at `/srv/media`, `scsi2` 400 GB (ext4, label `photos`) at `/srv/photos` |
 | network   | `ens18`, static `192.168.1.190/24`, gateway/DNS `192.168.1.1` |
 | extras    | QEMU guest agent on, Tailscale, Docker (get.docker.com script) |
 | snapshots | `clean-docker` (Docker + Jellyfin + Immich + Dockge working) |

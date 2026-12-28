@@ -84,6 +84,11 @@ a running record of building my Proxmox VE homelab: what i did, what broke, and 
 2. **NetBox:** running on the dev VM (`:8000`) in Docker.
 3. Tailscale on the dev VM too.
 
+## 2026-12-28: a disk for photos
+
+1. added a 400 GB virtual disk for `/srv/photos` and moved immich onto it, so there's room for my google photos library.
+2. still one copy on the NVMe, so cloud backup stays on until there's a second one.
+
 ## decisions
 
 | decision | choice | why |
