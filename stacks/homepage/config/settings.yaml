@@ -9,6 +9,9 @@ layout:
   Management:
     style: row
     columns: 2
+  Life:
+    style: row
+    columns: 3
   Storage:
     style: row
     columns: 2

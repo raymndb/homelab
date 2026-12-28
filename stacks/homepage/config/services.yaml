@@ -2,6 +2,7 @@
 # each service has a LAN tile and a "(remote)" tile that uses its Tailscale IP
 #   docker-host: 192.168.1.190 / 100.70.69.42
 #   proxmox:     192.168.1.188 / 100.127.249.15
+#   dev:         192.168.1.191 / 100.81.77.89
 - Media:
     - Jellyfin:
         icon: jellyfin.png
@@ -61,6 +62,25 @@
         siteMonitor: http://100.70.69.42:3001
         description: via Tailscale
 
+- Life:
+    # needs https, so it only opens at its Tailscale address (set in .env)
+    # the check uses the LAN port because the container can't reach the https one
+    - Actual Budget:
+        icon: actual-budget.png
+        href: "{{HOMEPAGE_VAR_ACTUAL_URL}}"
+        siteMonitor: http://192.168.1.190:5006
+        description: budget, needs Tailscale on
+    - ntfy:
+        icon: ntfy.png
+        href: http://192.168.1.190:8090
+        siteMonitor: http://192.168.1.190:8090/v1/health
+        description: phone notifications
+    - ntfy (remote):
+        icon: ntfy.png
+        href: http://100.70.69.42:8090
+        siteMonitor: http://100.70.69.42:8090/v1/health
+        description: via Tailscale
+
 - Storage:
     - Scrutiny:
         icon: scrutiny.png
@@ -74,7 +94,7 @@
         description: via Tailscale
     - Samba:
         icon: samba.png
-        description: \192.168.1.190 (SMB shares)
+        description: \\192.168.1.190\shared (file explorer, not a browser)
 
 - Dev:
     - JupyterLab:
@@ -82,3 +102,18 @@
         href: http://192.168.1.191:8888
         siteMonitor: http://192.168.1.191:8888/login
         description: notebooks on the dev VM
+    - JupyterLab (remote):
+        icon: jupyter.png
+        href: http://100.81.77.89:8888
+        siteMonitor: http://100.81.77.89:8888/login
+        description: via Tailscale
+    - NetBox:
+        icon: netbox.png
+        href: http://192.168.1.191:8000
+        siteMonitor: http://192.168.1.191:8000/login/
+        description: network inventory
+    - NetBox (remote):
+        icon: netbox.png
+        href: http://100.81.77.89:8000
+        siteMonitor: http://100.81.77.89:8000/login/
+        description: via Tailscale
