@@ -99,3 +99,20 @@ def test_backup_restores_and_keeps_two_weeks(tmp_path):
 def test_backup_refuses_an_empty_folder(tmp_path):
     with pytest.raises(LedgerError, match="empty"):
         tracker.backup(None, TODAY, False, tmp_path, tmp_path)
+
+
+def test_spending_leaves_out_the_skipped_category():
+    from datetime import date
+    from decimal import Decimal
+    from types import SimpleNamespace as NS
+
+    from ledger import Ledger
+
+    def tx(amount, category):
+        return NS(amount=amount, account=NS(offbudget=0), transferred_id=None, payee=None,
+                  category=NS(name=category, is_income=0))
+
+    led = Ledger(NS(session=None), date(2027, 1, 3))
+    led.transactions = lambda since=None: [tx(-2500, "Theirs"), tx(-1000, "Food")]
+    assert led.spending(date(2027, 1, 1), "theirs") == {"Food": Decimal(10)}
+    assert led.spending(date(2027, 1, 1)) == {"Food": Decimal(10), "Theirs": Decimal(25)}

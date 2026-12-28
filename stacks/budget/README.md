@@ -25,6 +25,7 @@ add `--dry-run` to `morning` or `sunday` to print it instead of sending it.
 - a bill due on payday comes out of that paycheck. if the check can't cover it, the money is held back now
 - credit card purchases don't lower the number until the card is paid. schedule the card payment as a bill
 - a bill the tracker can't match to a payment stays on the list up to 5 days past due, so the number can be too low but the message shows why
+- on a shared card, put the other person's charges in their own category and set `SKIP_CATEGORY` to it, so they don't count as my spending
 - a check-in saved by hand in Life OS beats the tracker's for that month
 - backups sit on the same NVMe as everything else until the drives come
 

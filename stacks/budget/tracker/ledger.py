@@ -120,8 +120,8 @@ class Ledger:
         start = today - timedelta(days=days)
         return dollars(sum(t.amount for t in every if t.get_date() > start and not t.starting_balance_flag)), days
 
-    def spending(self, since: date) -> Counter:
-        """Spent by category, refunds taken off. Transfers, income and off-budget accounts don't count."""
+    def spending(self, since: date, skip: str = "") -> Counter:
+        """Spent by category, refunds taken off. Transfers, income, off-budget accounts and the skipped category don't count."""
         out = Counter()
         for t in self.transactions(since=since):
             if t.account.offbudget or t.transferred_id or (t.payee and t.payee.transfer_acct):
@@ -129,7 +129,7 @@ class Ledger:
             if t.category is None:
                 if t.amount < 0:
                     out["Uncategorized"] -= dollars(t.amount)
-            elif not t.category.is_income:
+            elif not t.category.is_income and t.category.name.strip().lower() != skip.strip().lower():
                 out[t.category.name] -= dollars(t.amount)
         return Counter({k: v for k, v in out.items() if v > 0})
 

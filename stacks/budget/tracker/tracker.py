@@ -50,6 +50,7 @@ class Config:
     ntfy_topic: str
     lifeos_url: str
     lifeos_token: str
+    skip_category: str = ""  # someone else's charges on a shared card
 
 
 def load_config(env=os.environ) -> Config:
@@ -68,7 +69,7 @@ def load_config(env=os.environ) -> Config:
     return Config(get("ACTUAL_URL", "http://actual:5006"), get("ACTUAL_PASSWORD"), get("ACTUAL_FILE", "My Finances"),
                   get("CHECKING_ACCOUNT", "Checking"), get("SAVINGS_ACCOUNT"), get("HOUSE_ACCOUNT"), get("EMERGENCY_ACCOUNT"),
                   payday, every, save, paycheck, buffer, get("NTFY_URL", "http://192.168.1.190:8090"), get("NTFY_TOPIC"),
-                  get("LIFEOS_URL").rstrip("/"), get("LIFEOS_TOKEN"))
+                  get("LIFEOS_URL").rstrip("/"), get("LIFEOS_TOKEN"), get("SKIP_CATEGORY"))
 
 
 # --- wording ---
@@ -217,7 +218,7 @@ def morning(cfg: Config, today: date, dry: bool) -> None:
 def sunday(cfg: Config, today: date, dry: bool) -> None:
     with open_ledger(cfg, today) as led:
         failed = [] if dry else led.sync_banks()
-        s, spent = find_safe(cfg, led, today), led.spending(today - timedelta(days=6))
+        s, spent = find_safe(cfg, led, today), led.spending(today - timedelta(days=6), cfg.skip_category)
         numbers = get_numbers(cfg)
         lines = [headline(s, today) + "."]
         if spent:
