@@ -13,6 +13,7 @@ flowchart TB
         direction TB
         subgraph dh["docker-host VM (Ubuntu 24.04 + Docker Compose)"]
             jellyfin["Jellyfin<br/>music, TV, movies"]
+            navidrome["Navidrome<br/>music for the family"]
             immich["Immich<br/>photo library"]
             samba["Samba<br/>file share"]
             manage["Homepage + Dockge<br/>dashboard, stack management"]
@@ -39,6 +40,7 @@ flowchart TB
 | ------- | ----- | --- | ------ |
 | Tailscale | host + both VMs | remote access, no open ports | **running** |
 | Jellyfin | docker-host | media streaming (`:8096`), astra app on the fire tv | **running** (software transcoding for now) |
+| Navidrome | docker-host | my own spotify, with last.fm and playlist import (`:4533`) | **running** (no music yet) |
 | Immich | docker-host | photo library with phone auto backup (`:2283`) | **running** |
 | Samba | docker-host | file share for the media library (`:445`) | **running** |
 | Homepage | docker-host | one dashboard for everything (`:3010`) | **running** |

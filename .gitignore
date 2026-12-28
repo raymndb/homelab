@@ -10,6 +10,7 @@ stacks/*/data/
 stacks/*/library/
 stacks/*/postgres/
 stacks/*/backups/
+stacks/navidrome/**/*.csv
 
 # OS / editor junk
 .DS_Store

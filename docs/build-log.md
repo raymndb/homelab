@@ -89,6 +89,12 @@ a running record of building my Proxmox VE homelab: what i did, what broke, and 
 1. added a 400 GB virtual disk for `/srv/photos` and moved immich onto it, so there's room for my google photos library.
 2. still one copy on the NVMe, so cloud backup stays on until there's a second one.
 
+## 2026-12-28: navidrome
+
+1. **navidrome:** running on docker-host (`:4533`), a spotify stand-in with an account per person.
+2. wrote `import_playlists.py`, which rebuilds spotify playlists from CSV exports using the songs i have.
+3. last.fm needs a key, and new ones need a month of last.fm pro since december.
+
 ## decisions
 
 | decision | choice | why |

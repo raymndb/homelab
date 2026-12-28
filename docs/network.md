@@ -16,6 +16,7 @@ all three IPs are set statically on the machines. **todo:** reserve .188, .190 a
 | service  | port   | URL |
 | -------- | ------ | --- |
 | Jellyfin | `8096` | `http://192.168.1.190:8096` |
+| Navidrome | `4533` | `http://192.168.1.190:4533` |
 | Immich   | `2283` | `http://192.168.1.190:2283` |
 | Dockge   | `5001` | `http://192.168.1.190:5001` |
 | Samba    | `445`  | `\\192.168.1.190\shared` |

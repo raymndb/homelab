@@ -1,0 +1,23 @@
+# Navidrome: my own spotify. one account per person, last.fm per account
+# first run: see README.md
+# web UI: http://192.168.1.190:4533 (Tailscale: http://100.70.69.42:4533)
+services:
+  navidrome:
+    image: navidrome/navidrome:latest
+    container_name: navidrome
+    user: "1000:1000"   # must own data/ and backups/
+    ports:
+      - "4533:4533"
+    environment:
+      - TZ=America/New_York
+      - ND_BACKUP_PATH=/backups   # database only: accounts, playlists, plays
+      - ND_BACKUP_SCHEDULE=0 4 * * *
+      - ND_BACKUP_COUNT=7
+    env_file:
+      - path: .env        # last.fm key; see .env.example
+        required: false
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+      - /srv/media/music:/music:ro
+    restart: unless-stopped
