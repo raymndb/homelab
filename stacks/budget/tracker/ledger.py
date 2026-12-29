@@ -10,11 +10,12 @@ from tempfile import TemporaryDirectory
 
 from actual import Actual
 from actual.database import Schedules, Transactions
-from actual.queries import create_category, get_accounts, get_categories, get_payees, get_transactions
+from actual.queries import create_category, get_accounts, get_budgets, get_categories, get_payees, get_transactions
 from actual.schedules import Schedule
 from sqlmodel import select
 
 from money import GRACE, Bill, Payment, unpaid
+from review import Buy
 
 log = logging.getLogger("tracker")
 CATEGORIES = {"Bills": ["Rent", "Car", "Debt"], "Flexible": ["Food", "Fun"], "Goals": ["House fund"]}
@@ -120,18 +121,48 @@ class Ledger:
         start = today - timedelta(days=days)
         return dollars(sum(t.amount for t in every if t.get_date() > start and not t.starting_balance_flag)), days
 
-    def spending(self, since: date, skip: str = "") -> Counter:
-        """Spent by category, refunds taken off. Transfers, income, off-budget accounts and the skipped category don't count."""
-        out = Counter()
+    def spent(self, since: date, skip: str = ""):
+        """(transaction, category name) for everything that counts as spending, refunds included.
+
+        Transfers, income, off-budget accounts and the skipped category don't count.
+        """
         for t in self.transactions(since=since):
             if t.account.offbudget or t.transferred_id or (t.payee and t.payee.transfer_acct):
                 continue
             if t.category is None:
                 if t.amount < 0:
-                    out["Uncategorized"] -= dollars(t.amount)
+                    yield t, "Uncategorized"
             elif not t.category.is_income and t.category.name.strip().lower() != skip.strip().lower():
-                out[t.category.name] -= dollars(t.amount)
+                yield t, t.category.name
+
+    def spending(self, since: date, skip: str = "") -> Counter:
+        """Spent by category, refunds taken off."""
+        out = Counter()
+        for t, name in self.spent(since, skip):
+            out[name] -= dollars(t.amount)
         return Counter({k: v for k, v in out.items() if v > 0})
+
+    def buys(self, since: date, skip: str = "") -> list[Buy]:
+        return [Buy(t.get_date(), dollars(-t.amount), name, (t.payee.name if t.payee else "") or "Unknown",
+                    bool(t.category and t.category.group and t.category.group.name.strip().lower() == "bills"), t.account.name)
+                for t, name in self.spent(since, skip) if t.amount]
+
+    def budgets(self, month: date, skip: str = "") -> dict[str, Decimal]:
+        """This month's budget by category, without income and the skipped category."""
+        return {b.category.name: dollars(b.amount) for b in get_budgets(self.s, month)
+                if b.category and b.amount and not b.category.is_income
+                and b.category.name.strip().lower() != skip.strip().lower()}
+
+    def scheduled_payees(self) -> set[str]:
+        names = {p.id: p.name for p in get_payees(self.s)}
+        rules = [json.loads(s.rule.conditions) for s in self.s.exec(select(Schedules).where(Schedules.tombstone == 0)).all()]
+        return {names[c["value"]] for conds in rules for c in conds
+                if c["field"] == "description" and isinstance(c.get("value"), str) and names.get(c["value"])}
+
+    def paid_to(self, account, since: date) -> Decimal:
+        """Transfers in from other accounts here, like card payments from checking."""
+        return dollars(sum(t.amount for t in self.transactions(account, since)
+                           if t.amount > 0 and (t.transferred_id or (t.payee and t.payee.transfer_acct))))
 
     def sync_banks(self) -> list[str]:
         """Pull new transactions for every linked account. Returns the names of the ones that failed."""

@@ -116,3 +116,19 @@ def test_spending_leaves_out_the_skipped_category():
     led.transactions = lambda since=None: [tx(-2500, "Theirs"), tx(-1000, "Food")]
     assert led.spending(date(2027, 1, 1), "theirs") == {"Food": Decimal(10)}
     assert led.spending(date(2027, 1, 1)) == {"Food": Decimal(10), "Theirs": Decimal(25)}
+
+
+def test_a_broken_review_still_sends_the_summary(monkeypatch):
+    from collections import Counter
+    from contextlib import nullcontext
+    from types import SimpleNamespace as NS
+
+    sent = []
+    led = NS(spending=lambda *a: Counter(Food=D(10)))
+    monkeypatch.setattr(tracker, "open_ledger", lambda cfg, today: nullcontext(led))
+    monkeypatch.setattr(tracker, "find_safe", lambda *a: safe(320))
+    monkeypatch.setattr(tracker, "get_numbers", lambda cfg: None)
+    monkeypatch.setattr(tracker, "weekly_review", lambda *a: 1 / 0)
+    monkeypatch.setattr(tracker, "push", lambda cfg, title, message, dry=False: sent.append(title))
+    tracker.sunday(tracker.load_config(ENV), TODAY, True)
+    assert sent == ["This week: $10 spent", "Budget tracker: review failed"]

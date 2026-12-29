@@ -2,7 +2,7 @@
 
 python tracker.py            run on schedule (what the container does)
 python tracker.py setup      check the settings and add the plan's categories to Actual
-python tracker.py morning    send a job's message now: morning, sunday or backup
+python tracker.py morning    send a job's message now: morning, sunday, review or backup
 python tracker.py sunday --dry-run    print it instead of sending it
 """
 
@@ -24,6 +24,7 @@ import httpx
 from ledger import LedgerError, open_ledger
 from money import (Plan, check_in, horizon, house_ready, house_target, next_payday, safe_to_spend,
                    usual_pay)
+from review import Goal, Month, Review, month_start, review
 
 log = logging.getLogger("tracker")
 TZ = ZoneInfo("America/New_York")
@@ -51,6 +52,7 @@ class Config:
     lifeos_url: str
     lifeos_token: str
     skip_category: str = ""  # someone else's charges on a shared card
+    card: str = ""  # the credit card to pay down
 
 
 def load_config(env=os.environ) -> Config:
@@ -69,7 +71,8 @@ def load_config(env=os.environ) -> Config:
     return Config(get("ACTUAL_URL", "http://actual:5006"), get("ACTUAL_PASSWORD"), get("ACTUAL_FILE", "My Finances"),
                   get("CHECKING_ACCOUNT", "Checking"), get("SAVINGS_ACCOUNT"), get("HOUSE_ACCOUNT"), get("EMERGENCY_ACCOUNT"),
                   payday, every, save, paycheck, buffer, get("NTFY_URL", "http://192.168.1.190:8090"), get("NTFY_TOPIC"),
-                  get("LIFEOS_URL").rstrip("/"), get("LIFEOS_TOKEN"), get("SKIP_CATEGORY"))
+                  get("LIFEOS_URL").rstrip("/"), get("LIFEOS_TOKEN"), get("SKIP_CATEGORY"),
+                  get("CARD_ACCOUNT"))
 
 
 # --- wording ---
@@ -227,6 +230,46 @@ def sunday(cfg: Config, today: date, dry: bool) -> None:
             lines.append(house_line(led, led.account(cfg.house), numbers, today))
         lines += [fill_check_in(cfg, led, numbers, today, dry)] + warnings(s, failed, today)
         push(cfg, f"This week: {usd(Decimal(sum(spent.values())))} spent", "\n".join(filter(None, lines)), dry)
+        try:  # its own message, so a problem here can't take the summary with it
+            r = weekly_review(cfg, led, s, numbers, today)
+            push(cfg, r.title, r.text, dry)
+        except Exception:
+            log.exception("review failed")
+            push(cfg, "Budget tracker: review failed", "The summary is fine. See docker logs budget-tracker.", dry)
+
+
+def review_only(cfg: Config, today: date, dry: bool) -> None:
+    with open_ledger(cfg, today) as led:
+        r = weekly_review(cfg, led, find_safe(cfg, led, today), get_numbers(cfg), today)
+        push(cfg, r.title, r.text, dry)
+
+
+def weekly_review(cfg: Config, led, s: Safe, numbers: dict | None, today: date) -> Review:
+    """Reads Actual and suggests. It never moves money or changes the budget."""
+    first, following = month_start(today), month_start(today, -1)
+    checking, numbers = led.account(cfg.checking), numbers or {}
+    buys = led.buys(month_start(today, 6), cfg.skip_category)
+    funds = [led.account(n) for n in dict.fromkeys((cfg.savings, cfg.house, cfg.emergency)) if n]
+    card = led.account(cfg.card) if cfg.card else None
+    month = None
+    if s.pay:
+        ahead = [s.payday + timedelta(days=i * cfg.every) for i in range(31)]
+        ahead = [d for d in ahead if d < following]
+        behind = [s.payday - timedelta(days=i * cfg.every) for i in range(1, 32)]
+        save = cfg.save if cfg.save is not None else s.pay / 10
+        month = Month(sum((a for _, a in led.income(checking, first)), Decimal(0)) + s.pay * len(ahead), len(ahead),
+                      max(sum((led.deposits(a, first) for a in funds), Decimal(0)),
+                          save * (len(ahead) + sum(d >= first for d in behind))))
+        if card:
+            due = lambda skip=(): sum((b.amount for b in led.bills(checking, following, skip) if b.due >= first), Decimal(0))
+            month.card_pay = led.paid_to(card, first) + due() - due([card])
+            month.card_spent = sum((b.amount for b in buys if b.on >= first and b.account == card.name), Decimal(0))
+    dec = lambda v: Decimal(str(v)) if v not in (None, "") else None
+    fund = cfg.emergency or cfg.savings
+    debt = next((d for d in numbers.get("debts") or [] if str(d.get("n", "")).strip().lower() == cfg.card.lower()), {})
+    goal = Goal(cfg.card, -led.balance(card) if card else Decimal(0), dec(debt.get("apr")), fund,
+                led.balance(led.account(fund)) if fund else Decimal(0), dec(numbers.get("starter")))
+    return review(buys, led.budgets(first, cfg.skip_category), led.scheduled_payees(), month, goal, today, s.plan.left)
 
 
 def house_line(led, house, numbers: dict | None, today: date) -> str:
@@ -273,7 +316,7 @@ def backup(cfg: Config, today: date, dry: bool, data=Path("/data"), out=Path("/b
     log.info("backup written: %s", name.name)
 
 
-RUN = {"morning": morning, "sunday": sunday, "backup": backup}
+RUN = {"morning": morning, "sunday": sunday, "review": review_only, "backup": backup}
 
 
 def run(name: str, cfg: Config, today: date, dry: bool = False) -> bool:
