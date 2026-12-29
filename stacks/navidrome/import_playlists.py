@@ -29,6 +29,7 @@ COLUMNS = {
     "album": ("album name", "album"),
     "isrc": ("isrc",),
     "ms": ("track duration (ms)", "duration (ms)"),
+    "uri": ("track uri",),
 }
 # a live take or remix is a different song, so these have to agree
 VERSIONS = {"live", "remix", "acoustic", "instrumental", "demo", "karaoke", "cover", "sped", "slowed"}
@@ -37,10 +38,11 @@ TAIL = re.compile(r"\s+-\s+.*$|\s*[(\[][^)\]]*[)\]]")
 
 
 def norm(text):
+    raw = " ".join((text or "").lower().split())
     text = unicodedata.normalize("NFKD", text or "").replace("&", " and ")
     text = "".join(c for c in text if not unicodedata.combining(c)).lower()
     text = re.sub(r"['’`]", "", text)
-    return " ".join(re.sub(r"[\W_]+", " ", text).split())
+    return " ".join(re.sub(r"[\W_]+", " ", text).split()) or raw  # some names are all symbols
 
 
 def base_title(title):
@@ -59,7 +61,8 @@ def same_artist(wanted, have):
     a, b = f" {norm(wanted)} ", f" {norm(have)} "
     if not a.strip() or not b.strip():
         return False
-    first = f" {norm(re.split(r'[,;]', wanted)[0])} "
+    # exportify writes a comma inside a name as "\,"
+    first = f" {norm(re.split(r'(?<!\\)[,;]', wanted)[0])} "
     return a in b or b in a or (first.strip() != "" and first in b)
 
 
@@ -134,7 +137,7 @@ def read_csv(path):
         for row in rows:
             track = {k: (row.get(c) or "").strip() if c else "" for k, c in cols.items()}
             track["ms"] = int(track["ms"]) if track["ms"].isdigit() else 0
-            if track["title"]:
+            if track["title"] and not track["uri"].startswith("spotify:episode"):  # no podcasts
                 tracks.append(track)
         return tracks
 
@@ -159,7 +162,7 @@ def main():
         sys.exit(f"can't read the library: {e}")
 
     for path in args.csv:
-        name = args.name or path.stem.replace("_", " ").strip()
+        name = args.name or path.stem.replace("_", " ").strip() or path.stem
         try:
             tracks = read_csv(path)
             ids = []
