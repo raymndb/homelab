@@ -14,7 +14,7 @@ from actual.queries import create_category, get_accounts, get_budgets, get_categ
 from actual.schedules import Schedule
 from sqlmodel import select
 
-from money import GRACE, Bill, Payment, unpaid
+from money import GRACE, Bill, Payment, pending_payee, unpaid
 from review import Buy
 
 log = logging.getLogger("tracker")
@@ -69,11 +69,20 @@ class Ledger:
         """Unpaid scheduled bills that come out of checking before that date. Skips transfers to the given accounts."""
         today = self.today
         payees = {p.id: p for p in get_payees(self.s)}
-        payments = [Payment(t.get_date(), dollars(-t.amount), t.payee_id, t.schedule_id)
+        schedules = [(sch, {c["field"]: c for c in json.loads(sch.rule.conditions)}) for sch in
+                     self.s.exec(select(Schedules).where(Schedules.tombstone == 0, Schedules.completed == 0)).all()]
+        ids = {cond.get("description", {}).get("value") for _, cond in schedules}
+        billed = {i: p.name for i, p in payees.items() if i in ids and p.name}
+
+        def payee_of(t):
+            if t.payee_id in billed or t.payee_id not in payees:
+                return t.payee_id
+            return pending_payee(payees[t.payee_id].name or "", billed) or t.payee_id
+
+        payments = [Payment(t.get_date(), dollars(-t.amount), payee_of(t), t.schedule_id)
                     for t in self.transactions(checking, today - 3 * GRACE) if t.amount < 0]
         out = []
-        for sch in self.s.exec(select(Schedules).where(Schedules.tombstone == 0, Schedules.completed == 0)).all():
-            cond = {c["field"]: c for c in json.loads(sch.rule.conditions)}
+        for sch, cond in schedules:
             amount = cond.get("amount", {}).get("value")
             if isinstance(amount, dict):  # "between": plan for the bigger bill
                 amount = max(amount.values(), key=abs)

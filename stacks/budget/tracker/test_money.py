@@ -1,8 +1,8 @@
 from datetime import date, timedelta
 from decimal import Decimal as D
 
-from money import (Bill, Payment, check_in, horizon, house_ready, house_target, next_payday, safe_to_spend, unpaid,
-                   usual_pay)
+from money import (Bill, Payment, check_in, horizon, house_ready, house_target, next_payday, pending_payee,
+                   safe_to_spend, unpaid, usual_pay)
 
 FRI = date(2027, 1, 8)  # a payday
 TODAY = date(2027, 1, 4)
@@ -132,6 +132,25 @@ def test_one_payment_covers_one_week():
 def test_overdue_bills_count_for_a_few_days_then_drop():
     due = [date(2026, 12, 20), date(2027, 1, 2)]
     assert [b.due for b in unpaid("Water", D(20), due, [], TODAY)] == [due[1]]
+
+
+# --- pending_payee ---
+
+PAYEES = {"sofi": "Sofi Achpayment", "car": "Stmarys Op Web Loan Pay", "spotify": "Spotify", "apple": "Apple"}
+
+
+def test_pending_names_find_the_real_payee():
+    assert pending_payee("Sofi Achpayment Post", PAYEES) == "sofi"
+    assert pending_payee("Stmarys Op Web Loan Pay Post", PAYEES) == "car"
+    assert pending_payee("Hold Spotify New York Nyus Release", PAYEES) == "spotify"
+
+
+def test_only_pending_names_are_changed():
+    assert pending_payee("Spotify New York", PAYEES) is None
+    assert pending_payee("Sofi Achpayment", PAYEES) is None
+    assert pending_payee("Sofi Loan Post", PAYEES) is None
+    assert pending_payee("Hold Applebees Boston Maus Release", PAYEES) is None
+    assert pending_payee("", PAYEES) is None
 
 
 # --- house fund ---

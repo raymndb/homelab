@@ -132,3 +132,22 @@ def test_a_broken_review_still_sends_the_summary(monkeypatch):
     monkeypatch.setattr(tracker, "push", lambda cfg, title, message, dry=False: sent.append(title))
     tracker.sunday(tracker.load_config(ENV), TODAY, True)
     assert sent == ["This week: $10 spent", "Budget tracker: review failed"]
+
+
+@pytest.mark.parametrize("payee, amount, due", [("p2", -9873, []), ("p2", -2000, ["SoFi"]), ("p3", -9873, ["SoFi"])])
+def test_a_bill_paid_while_pending_is_not_due_again(payee, amount, due):
+    import json
+    from types import SimpleNamespace as NS
+
+    import ledger
+
+    conditions = json.dumps([{"field": "description", "value": "p1"}, {"field": "amount", "value": -10110},
+                             {"field": "date", "value": "2027-01-03"}])
+    sch = NS(id="s1", name="SoFi", rule=NS(conditions=conditions))
+    led = ledger.Ledger(NS(session=NS(exec=lambda q: NS(all=lambda: [sch]))), TODAY)
+    led.transactions = lambda account, since: [NS(get_date=lambda: TODAY, amount=amount, payee_id=payee, schedule_id=None)]
+    payees = [NS(id="p1", name="Sofi Achpayment", transfer_acct=None), NS(id="p2", name="Sofi Achpayment Post", transfer_acct=None),
+              NS(id="p3", name="Gym Post", transfer_acct=None)]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(ledger, "get_payees", lambda s: payees)
+        assert [b.name for b in led.bills(NS(id="chk"), date(2027, 1, 8))] == due

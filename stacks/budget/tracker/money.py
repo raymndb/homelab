@@ -77,6 +77,23 @@ def safe_to_spend(checking: Decimal, bills: list[Bill], paydays: list[date], tod
     return Plan(left, paydays[0], cash[0] - left)
 
 
+def pending_payee(name: str, payees: dict[str, str]) -> str | None:
+    """The id of the payee a pending payment really belongs to. `payees` is id to name.
+
+    While a payment is pending the bank calls it "Sofi Achpayment Post" or "Hold Spotify New York Nyus Release",
+    and Actual keeps that as the payee after it clears.
+    """
+    name = " ".join(name.lower().split())
+    hold = name.startswith("hold ")
+    plain = name.removeprefix("hold ").removesuffix(" release") if hold else name.removesuffix(" post")
+    if plain == name:
+        return None
+    known = {" ".join(n.lower().split()): i for i, n in payees.items() if n and n.strip()}
+    # A hold has the shop's address after its name, so there the start is enough. The longest name wins.
+    found = [n for n in known if plain == n or hold and plain.startswith(n + " ")]
+    return known[max(found, key=len)] if found else None
+
+
 def unpaid(name: str, amount: Decimal, dates: list[date], payments: list[Payment], today: date,
            schedule: str | None = None, payee: str | None = None) -> list[Bill]:
     """The occurrences of one scheduled bill that haven't been paid yet.
